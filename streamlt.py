@@ -71,9 +71,6 @@ if dataset is not None:
     with tab1:
         st.header("Dataset Summary")
         st.dataframe(df.head())
-
-        # col1 , col2 = st.columns(2)
-
         st.write(df.isnull().sum())
         st.write(df.shape)
         st.write(df.columns)
@@ -81,6 +78,11 @@ if dataset is not None:
     with tab2:
 
         st.header("Visualization")
+
+        st.title("Feature Engineering Theory")
+
+        with open("machine_learning_toolkit/feature_engineering/feature_engineering_theory.md") as f:
+            st.markdown(f.read())
 
         x_column = st.selectbox(
         "Select X-axis column",
