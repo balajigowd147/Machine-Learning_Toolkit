@@ -8,8 +8,29 @@ The ways we can generate the data from the json documents
 
 import pandas as pd
 
-def load_json(dataset_path):
-    df = pd.read_json(dataset_path)
+
+def load_json(source):
+    """
+    Load a JSON dataset.
+
+    source can be:
+    - a local file path
+    - a Streamlit UploadedFile
+    - a file-like object
+    """
+
+    try:
+        df = pd.read_json(source)
+
+    except Exception as e:
+        raise ValueError(
+            f"Unable to load JSON file: {e}"
+        )
+
+    if df.empty:
+        raise ValueError(
+            "The JSON file is empty."
+        )
 
     return df
 

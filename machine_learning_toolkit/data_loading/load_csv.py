@@ -5,8 +5,29 @@ from a dataset which is a CSV file.
 
 import pandas as pd
 
-def load_csv(dataset_path):
-    df = pd.read_csv(dataset_path)
+
+def load_csv(source):
+    """
+    Load a CSV dataset.
+
+    source can be:
+    - a local file path
+    - a Streamlit UploadedFile
+    - a file-like object
+    """
+
+    try:
+        df = pd.read_csv(source)
+
+    except Exception as e:
+        raise ValueError(
+            f"Unable to load CSV file: {e}"
+        )
+
+    if df.empty:
+        raise ValueError(
+            "The CSV file is empty."
+        )
 
     return df
 

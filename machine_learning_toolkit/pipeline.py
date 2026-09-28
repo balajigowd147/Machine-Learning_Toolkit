@@ -2,7 +2,7 @@ from .data_loading.load_data import load_data
 
 from .data_cleaning.cleaning import clean_data
 
-from .feature_engineering.feature_engineering import feature_engineering
+from .feature_engineering.registry import feature_engineering
 
 
 
