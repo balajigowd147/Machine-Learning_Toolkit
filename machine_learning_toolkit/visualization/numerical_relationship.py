@@ -2,58 +2,123 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 
 
-def plot_countplot(
+# ============================================================
+# SCATTER PLOT
+# ============================================================
+
+def plot_scatter(
     df,
-    column
+    x_column,
+    y_column
 ):
 
     fig, ax = plt.subplots(
         figsize=(8, 5)
     )
 
-    sns.countplot(
+    sns.scatterplot(
         data=df,
-        x=column,
+        x=x_column,
+        y=y_column,
         ax=ax
     )
 
     ax.set_title(
-        f"Count of {column}"
+        f"{x_column} vs {y_column}"
     )
 
-    ax.set_xlabel(column)
-    ax.set_ylabel("Count")
-
-    plt.xticks(
-        rotation=45
+    ax.set_xlabel(
+        x_column
     )
 
-    plt.tight_layout()
+    ax.set_ylabel(
+        y_column
+    )
+
+    fig.tight_layout()
 
     return fig
 
 
-def plot_pie(
+# ============================================================
+# REGRESSION PLOT
+# ============================================================
+
+def plot_regression(
     df,
-    column
+    x_column,
+    y_column
 ):
 
-    counts = df[column].value_counts()
-
     fig, ax = plt.subplots(
-        figsize=(7, 7)
+        figsize=(8, 5)
     )
 
-    ax.pie(
-        counts.values,
-        labels=counts.index,
-        autopct="%1.1f%%"
+    sns.regplot(
+        data=df,
+        x=x_column,
+        y=y_column,
+        ax=ax
     )
 
     ax.set_title(
-        f"Distribution of {column}"
+        f"Regression Plot: "
+        f"{x_column} vs {y_column}"
     )
 
-    plt.tight_layout()
+    ax.set_xlabel(
+        x_column
+    )
+
+    ax.set_ylabel(
+        y_column
+    )
+
+    fig.tight_layout()
+
+    return fig
+
+
+# ============================================================
+# HEXBIN
+# ============================================================
+
+def plot_hexbin(
+    df,
+    x_column,
+    y_column
+):
+
+    fig, ax = plt.subplots(
+        figsize=(8, 5)
+    )
+
+    hb = ax.hexbin(
+        df[x_column],
+        df[y_column],
+        gridsize=30,
+        mincnt=1
+    )
+
+    ax.set_title(
+        f"Hexbin Plot: "
+        f"{x_column} vs {y_column}"
+    )
+
+    ax.set_xlabel(
+        x_column
+    )
+
+    ax.set_ylabel(
+        y_column
+    )
+
+    fig.colorbar(
+        hb,
+        ax=ax,
+        label="Count"
+    )
+
+    fig.tight_layout()
 
     return fig

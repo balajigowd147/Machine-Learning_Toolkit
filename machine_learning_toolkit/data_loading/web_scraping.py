@@ -3,9 +3,6 @@ from bs4 import BeautifulSoup
 import pandas as pd
 
 def scrape_quotes(url):
-    """
-    Scrapes quotes and authors from a webpage
-    """
 
     response = requests.get(url)
 

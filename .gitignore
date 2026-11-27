@@ -1,0 +1,9 @@
+.env
+mlvenv/
+__pycache__/
+*.pyc
+.vscode/
+.geminiignore
+*.csv
+!sample_data/*.csv
+*.xlsx

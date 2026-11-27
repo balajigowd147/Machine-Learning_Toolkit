@@ -1,12 +1,59 @@
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-def plot_histogram(df , column):
-    fig , ax = plt.subplots(1,2,figsize = (10,4))
-    
-    sns.histplot(df[column],kde=True)
-    plt.title(f"Histogram of {column}")
-    plt.xlabel(column)
-    plt.ylabel("Frequency")
-    
+
+def plot_countplot(
+    df,
+    column
+):
+
+    fig, ax = plt.subplots(
+        figsize=(8, 5)
+    )
+
+    sns.countplot(
+        data=df,
+        x=column,
+        ax=ax
+    )
+
+    ax.set_title(
+        f"Count of {column}"
+    )
+
+    ax.set_xlabel(column)
+    ax.set_ylabel("Count")
+
+    plt.xticks(
+        rotation=45
+    )
+
+    plt.tight_layout()
+
+    return fig
+
+
+def plot_pie(
+    df,
+    column
+):
+
+    counts = df[column].value_counts()
+
+    fig, ax = plt.subplots(
+        figsize=(7, 7)
+    )
+
+    ax.pie(
+        counts.values,
+        labels=counts.index,
+        autopct="%1.1f%%"
+    )
+
+    ax.set_title(
+        f"Distribution of {column}"
+    )
+
+    plt.tight_layout()
+
     return fig
