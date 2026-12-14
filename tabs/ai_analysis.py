@@ -165,7 +165,7 @@ def render(df, target):
 
             with st.spinner("Analyzing dataset with AI..."):
                 profile = analyze_dataset(df, target)
-
+                st.session_state.dataset_profile = profile
                 # The model's output varies, so try up to 2 times
                 for attempt in (1, 2):
 
@@ -186,7 +186,14 @@ def render(df, target):
                             "The AI's answer was not valid JSON. Asking again..."
                         )
 
-                ml_plan = extract_ml_plan(plan)
+                try:
+                    ml_plan = extract_ml_plan(plan)
+                    ml_plan = sanitize_plan(ml_plan)
+                    from plan_schema import validate_ml_plan
+                    validate_ml_plan(ml_plan, df=df)
+                except Exception as val_err:
+                    st.warning(f"AI plan validation failed ({val_err}), using default fallback plan.")
+                    ml_plan = {}
 
                 ml_plan, used_fallback = _apply_fallback(ml_plan, df, target)
                 ml_plan = sanitize_plan(ml_plan)

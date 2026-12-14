@@ -16,7 +16,7 @@ if not os.getenv("NVIDIA_API_KEY"):
     st.stop()
 
 
-from tabs import data_summary, ai_analysis, visualization, train
+from tabs import data_summary, ai_analysis, visualization, train, chatbot
 from insights import render_insights
 
 
@@ -38,6 +38,7 @@ DEFAULT_STATE = {
     "previous_target": None,
     "training_results": {},
     "preprocessing_report": None,
+    "dataset_profile": None
 }
 
 for key, value in DEFAULT_STATE.items():
@@ -52,6 +53,8 @@ def reset_ai_state(reset_target=False):
     st.session_state.processed_df = None
     st.session_state.training_results = {}
     st.session_state.preprocessing_report = None
+    st.session_state.dataset_profile = None
+    st.session_state.chat_history = []
 
     if reset_target:
         st.session_state.previous_target = None
@@ -115,13 +118,14 @@ if (
 st.session_state.previous_target = target
 
 
-tab1, tab2, tab3, tab4, tab5 = st.tabs(
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
     [
         "📊 Data Summary",
         "🧠 AI Analysis",
         "📈 Visualization",
         "🤖 Train & Evaluate",
         "🏆 Compare & Insights",
+        "💬 AI Assistant",
     ]
 )
 
@@ -146,3 +150,6 @@ with tab5:
         st.session_state.training_results,
         plan.get("problem", {}).get("type")
     )
+
+with tab6:
+    chatbot.render(df, target)

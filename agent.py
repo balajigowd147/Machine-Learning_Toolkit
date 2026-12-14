@@ -3,6 +3,7 @@ import json
 from dotenv import load_dotenv
 from openai import OpenAI
 import re
+from plan_schema import validate_ml_plan
 
 load_dotenv()
 
@@ -15,10 +16,27 @@ client = OpenAI(
 MODEL_NAME = "nvidia/nemotron-3.5-lightning-30b-a3b"
 
 
+def sanitize_profile(profile):
+    if isinstance(profile, dict):
+        return {k: sanitize_profile(v) for k, v in profile.items()}
+    elif isinstance(profile, list):
+        return [sanitize_profile(item) for item in profile]
+    elif isinstance(profile, str):
+        cleaned = re.sub(r'[\x00-\x1f\x7f-\x9f]', '', profile)
+        cleaned = cleaned.replace('\n', ' ').replace('\r', ' ')
+        if len(cleaned) > 500:
+            cleaned = cleaned[:500] + "..."
+        return cleaned
+    else:
+        return profile
+
+
 def build_prompt(profile):
 
+    sanitized_profile = sanitize_profile(profile)
+
     profile_text = json.dumps(
-        profile,
+        sanitized_profile,
         indent=2,
         default=str
     )
@@ -729,8 +747,9 @@ def extract_json_from_response(result):
         ) from e
 
 
-def extract_ml_plan(plan):
+def extract_ml_plan(plan, df=None):
 
+    # validate_ml_plan(plan, df=df)
 
     models = []
 

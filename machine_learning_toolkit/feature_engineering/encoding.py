@@ -46,7 +46,7 @@ def one_hot_encode(df, columns):
     return df
 
 
-def ordinal_encode(df, columns, categories=None):
+def ordinal_encode(df, columns, categories="auto"):
 
     df = df.copy()
 

@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 import streamlit as st
+from sklearn.model_selection import train_test_split
 
 from tabs.utils import (
     zero_column_names,
@@ -21,8 +22,8 @@ from machine_learning_toolkit.model_validation.registry import (
     CLASSIFICATION_METRICS,
 )
 from machine_learning_toolkit.executor import (
-    execute_preprocessing,
-    execute_model,
+    execute_preprocessing_split,
+    execute_model_pre_split,
     execute_metrics,
 )
 
@@ -126,28 +127,6 @@ def _show_metrics(metrics):
             column.metric(metric_name.upper(), str(value))
 
 
-def _train_one(frame, target, model_name, problem_type, ml_plan):
-    model, X_test, y_test = execute_model(
-        frame,
-        target,
-        model_name,
-        problem_type,
-        CLASSIFICATION_MODELS,
-        REGRESSION_MODELS,
-    )
-
-    metrics = execute_metrics(
-        model,
-        X_test,
-        y_test,
-        problem_type,
-        ml_plan.get("metrics", []),
-        CLASSIFICATION_METRICS,
-        REGRESSION_METRICS,
-    )
-
-    return model, X_test, y_test, metrics
-
 def render(df, target):
     st.header("🤖 Train & Evaluate Models")
 
@@ -209,20 +188,29 @@ def render(df, target):
         st.info("No models selected, so all AI-recommended models will be trained.")
 
     try:
+        y = df[target]
+        is_classification = problem_type == "classification" or (target in df.columns and (df[target].dtype == "object" or str(df[target].dtype) in ("category", "bool") or df[target].nunique() <= 10))
+        if is_classification:
+            counts = y.value_counts()
+            if counts.min() >= 2:
+                train_df, test_df = train_test_split(df, test_size=0.20, random_state=42, stratify=y)
+            else:
+                train_df, test_df = train_test_split(df, test_size=0.20, random_state=42)
+        else:
+            train_df, test_df = train_test_split(df, test_size=0.20, random_state=42)
 
-        clean_df, zero_columns = _apply_zero_as_missing(df, ml_plan, target)
-
-        with st.spinner("Executing AI preprocessing..."):
-            processed_df = execute_preprocessing(
-                clean_df, raw_plan, FEATURE_ENGINEERING_REGISTRY
+        with st.spinner("Executing AI preprocessing (with train/test split to prevent data leakage)..."):
+            processed_train, processed_test, zero_columns = execute_preprocessing_split(
+                train_df, test_df, raw_plan, ml_plan, target
             )
 
+        processed_df = pd.concat([processed_train, processed_test], axis=0)
         st.session_state.processed_df = processed_df
 
         _show_preprocessing(df, processed_df)
 
         report = build_preprocessing_report(
-            df, clean_df, processed_df, ml_plan, target, zero_columns
+            df, train_df, processed_train, ml_plan, target, zero_columns
         )
 
         st.session_state.preprocessing_report = report
@@ -230,23 +218,31 @@ def render(df, target):
         with st.expander("📝 Preprocessing report: what we did and why", expanded=True):
             st.markdown(report)
 
-        baseline_df = None
+        baseline_train = None
+        baseline_test = None
 
         if compare_baseline:
-            baseline_df, ignored, dropped_rows = _baseline_frame(df, target)
+            feature_columns = [c for c in train_df.select_dtypes(include="number").columns if c != target]
+            ignored = [c for c in train_df.columns if c != target and c not in feature_columns]
+            if feature_columns:
+                baseline_train = train_df[feature_columns + [target]].dropna()
+                baseline_test = test_df[feature_columns + [target]].dropna()
+                dropped_rows = (len(train_df) - len(baseline_train)) + (len(test_df) - len(baseline_test))
+            else:
+                baseline_train, baseline_test, ignored, dropped_rows = None, None, [], 0
 
-            if baseline_df is None:
+            if baseline_train is None or baseline_train.empty:
                 st.info("Baseline comparison skipped: no numeric feature columns in the raw data.")
             else:
                 note = (
                     "**Before** = the same models on the raw numeric columns "
-                    f"({baseline_df.shape[1] - 1} features)"
+                    f"({baseline_train.shape[1] - 1} features)"
                 )
                 if ignored:
                     note += f", ignoring {len(ignored)} non-numeric column(s)"
                 if dropped_rows:
                     note += f", dropping {dropped_rows:,} rows with missing values"
-                st.caption(note + ". **After** = the AI-preprocessed data.")
+                st.caption(note + ". **After** = the AI-preprocessed data on the exact same test indices.")
 
         st.subheader("📊 Model Results")
 
@@ -259,18 +255,48 @@ def render(df, target):
 
             try:
                 with st.spinner(f"Training {model_name}..."):
-                    model, X_test, y_test, metrics = _train_one(
-                        processed_df, target, model_name, problem_type, ml_plan
+                    model, X_test, y_test = execute_model_pre_split(
+                        processed_train,
+                        processed_test,
+                        target,
+                        model_name,
+                        problem_type,
+                        CLASSIFICATION_MODELS,
+                        REGRESSION_MODELS,
+                    )
+                    metrics = execute_metrics(
+                        model,
+                        X_test,
+                        y_test,
+                        problem_type,
+                        ml_plan.get("metrics", []),
+                        CLASSIFICATION_METRICS,
+                        REGRESSION_METRICS,
                     )
 
                 baseline_metrics = None
                 baseline_error = None
 
-                if baseline_df is not None:
+                if baseline_train is not None and baseline_test is not None and not baseline_train.empty and not baseline_test.empty:
                     try:
                         with st.spinner(f"Training {model_name} on raw data..."):
-                            *_, baseline_metrics = _train_one(
-                                baseline_df, target, model_name, problem_type, ml_plan
+                            b_model, b_X_test, b_y_test = execute_model_pre_split(
+                                baseline_train,
+                                baseline_test,
+                                target,
+                                model_name,
+                                problem_type,
+                                CLASSIFICATION_MODELS,
+                                REGRESSION_MODELS,
+                            )
+                            baseline_metrics = execute_metrics(
+                                b_model,
+                                b_X_test,
+                                b_y_test,
+                                problem_type,
+                                ml_plan.get("metrics", []),
+                                CLASSIFICATION_METRICS,
+                                REGRESSION_METRICS,
                             )
                     except Exception as baseline_exc:
                         baseline_error = str(baseline_exc)
@@ -289,8 +315,8 @@ def render(df, target):
                 if baseline_error:
                     st.caption(f"Raw-data baseline failed for this model: {baseline_error}")
 
-                st.write(f"Training rows: {len(processed_df) - len(X_test)}")
-                st.write(f"Testing rows: {len(X_test)}")
+                st.write(f"Training rows: {len(processed_train)}")
+                st.write(f"Testing rows: {len(processed_test)}")
 
             except Exception as model_error:
                 st.error(f"❌ {model_name} failed: {model_error}")
@@ -304,8 +330,8 @@ def render(df, target):
             st.subheader("📈 Before vs After Preprocessing")
             st.dataframe(table, width="stretch", hide_index=True)
             st.caption(
-                "Test sets are small and the split may differ between the two "
-                "runs, so treat small differences as noise."
+                "Test sets are evaluated on the exact same test indices for a "
+                "fair apples-to-apples comparison."
             )
 
     except Exception as pipeline_error:
