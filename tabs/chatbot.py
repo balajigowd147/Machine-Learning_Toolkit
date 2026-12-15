@@ -44,6 +44,12 @@ def render(df, target):
     for message in st.session_state.chat_history:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
+            if message["role"] == "assistant" and "gate_decision" in message:
+                g_dec = message.get("gate_decision", "unknown")
+                conf = message.get("ml_confidence")
+                calls = message.get("llm_calls", 0)
+                conf_str = f"{conf:.1f}%" if conf is not None else "N/A"
+                st.caption(f"🛡️ Guardrail: {g_dec} (confidence: {conf_str} | LLM calls: {calls})")
             if "sources" in message and message["sources"]:
                 with st.expander("🔍 Retrieved RAG Context Sources"):
                     for i, src in enumerate(message["sources"], 1):
@@ -65,18 +71,28 @@ def render(df, target):
         }
 
         with st.spinner("Assistant is thinking (with RAG retrieval & guardrails)..."):
-            result = ask_chatbot(query_to_run, session_context, use_guardrails=True)
+            result = ask_chatbot(query_to_run, session_context, use_guardrails=True, guardrail_mode="gray_zone_judge")
             answer = result["answer"]
             sources = result["sources"]
+            guardrail_mode = result.get("guardrail_mode", "gray_zone_judge")
+            gate_decision = result.get("gate_decision", "unknown")
+            ml_confidence = result.get("ml_confidence")
+            llm_calls = result.get("llm_calls", 0)
 
         st.session_state.chat_history.append({
             "role": "assistant",
             "content": answer,
-            "sources": sources
+            "sources": sources,
+            "guardrail_mode": guardrail_mode,
+            "gate_decision": gate_decision,
+            "ml_confidence": ml_confidence,
+            "llm_calls": llm_calls
         })
 
         with st.chat_message("assistant"):
             st.markdown(answer)
+            conf_str = f"{ml_confidence:.1f}%" if ml_confidence is not None else "N/A"
+            st.caption(f"🛡️ Guardrail: {gate_decision} (confidence: {conf_str} | LLM calls: {llm_calls})")
             if sources:
                 with st.expander("🔍 Retrieved RAG Context Sources"):
                     for i, src in enumerate(sources, 1):

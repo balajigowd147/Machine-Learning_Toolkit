@@ -1,6 +1,7 @@
 import json
 import numpy as np
 from fastembed import TextEmbedding
+from agent import sanitize_profile
 
 _embedding_model = None
 
@@ -27,10 +28,14 @@ def build_knowledge_chunks(profile=None, ml_plan=None, preprocessing_report=None
     chunks.append(
         "Toolkit Documentation: Supported regression models include Linear Regression, Ridge, Lasso, ElasticNet, Decision Tree, Random Forest, Extra Trees, Gradient Boosting, HistGradientBoosting, KNN, and SVR. Regression metrics include mae, mse, rmse, and r2."
     )
+    chunks.append(
+        "Toolkit Documentation: baseline_metrics represents the exact same model trained on raw numeric columns before preprocessing (not a majority-class baseline)."
+    )
 
     # 2. Session artifacts (STRICTLY EXCLUDING sample_rows)
     if isinstance(profile, dict):
         safe_profile = {k: v for k, v in profile.items() if k != "sample_rows"}
+        safe_profile = sanitize_profile(safe_profile)
         chunks.append(f"Dataset Profile Summary: {json.dumps(safe_profile, default=str)}")
 
     if ml_plan:
