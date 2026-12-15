@@ -1,9 +1,24 @@
+# Environment & Secrets
 .env
+
+# Virtual Environments
 mlvenv/
+venv/
+
+# Python Cache & Test Artifacts
 __pycache__/
 *.pyc
+.pytest_cache/
+
+# Model Artifacts
+*.joblib
+
+# OS & Editor Files
+.DS_Store
 .vscode/
 .geminiignore
+
+# Local Data Files
 *.csv
 !sample_data/*.csv
 *.xlsx

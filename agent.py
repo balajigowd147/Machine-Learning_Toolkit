@@ -7,10 +7,23 @@ from plan_schema import validate_ml_plan
 
 load_dotenv()
 
-client = OpenAI(
-    base_url="https://integrate.api.nvidia.com/v1",
-    api_key=os.getenv("NVIDIA_API_KEY")
-)
+_client = None
+
+
+def get_client():
+    global _client
+    if _client is None:
+        _client = OpenAI(
+            base_url="https://integrate.api.nvidia.com/v1",
+            api_key=os.getenv("NVIDIA_API_KEY")
+        )
+    return _client
+
+
+def __getattr__(name):
+    if name == "client":
+        return get_client()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 MODEL_NAME = "nvidia/nemotron-3.5-lightning-30b-a3b"
@@ -604,7 +617,7 @@ def ask_agent(profile):
         profile
     )
 
-    response = client.chat.completions.create(
+    response = get_client().chat.completions.create(
 
         model=MODEL_NAME,
 
@@ -851,7 +864,7 @@ In simple English (under 200 words):
 Do not invent numbers that are not in the results.
 """
 
-    response = client.chat.completions.create(
+    response = get_client().chat.completions.create(
         model=MODEL_NAME,
         messages=[{"role": "user", "content": prompt}],
         temperature=0.3,

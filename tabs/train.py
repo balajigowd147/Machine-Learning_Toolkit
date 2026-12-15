@@ -312,6 +312,20 @@ def render(df, target):
                 st.success(f"{model_name} trained successfully.")
                 _show_metrics(metrics)
 
+                import io
+                import joblib
+                model_buffer = io.BytesIO()
+                joblib.dump(model, model_buffer)
+                model_buffer.seek(0)
+                safe_model_filename = model_name.lower().replace(" ", "_") + ".joblib"
+                st.download_button(
+                    label=f"📥 Download {model_name} (.joblib)",
+                    data=model_buffer,
+                    file_name=safe_model_filename,
+                    mime="application/octet-stream",
+                    key=f"download_{safe_model_filename}_{id(model)}"
+                )
+
                 if baseline_error:
                     st.caption(f"Raw-data baseline failed for this model: {baseline_error}")
 

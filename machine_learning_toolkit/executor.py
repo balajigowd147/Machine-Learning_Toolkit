@@ -7,7 +7,10 @@ from sklearn.preprocessing import (
     RobustScaler,
     MaxAbsScaler,
     OrdinalEncoder,
-    LabelEncoder
+    LabelEncoder,
+    PowerTransformer,
+    QuantileTransformer,
+    KBinsDiscretizer
 )
 
 from .data_cleaning.registry import DATA_CLEANING_REGISTRY
@@ -879,6 +882,26 @@ def execute_preprocessing_split(train_df, test_df, plan, ml_plan, target):
                     train_res[col] = np.sqrt(train_res[col].clip(lower=0))
                     if col in test_res.columns:
                         test_res[col] = np.sqrt(test_res[col].clip(lower=0))
+        elif op == "yeo_johnson":
+            transformer = PowerTransformer(method="yeo-johnson", standardize=True)
+            train_res[valid_cols] = transformer.fit_transform(train_res[valid_cols])
+            if all(c in test_res.columns for c in valid_cols):
+                test_res[valid_cols] = transformer.transform(test_res[valid_cols])
+        elif op == "quantile_transformation":
+            transformer = QuantileTransformer(output_distribution="normal", random_state=42)
+            train_res[valid_cols] = transformer.fit_transform(train_res[valid_cols])
+            if all(c in test_res.columns for c in valid_cols):
+                test_res[valid_cols] = transformer.transform(test_res[valid_cols])
+        elif op == "equal_width_binning":
+            discretizer = KBinsDiscretizer(n_bins=5, encode="ordinal", strategy="uniform", subsample=None)
+            train_res[valid_cols] = discretizer.fit_transform(train_res[valid_cols])
+            if all(c in test_res.columns for c in valid_cols):
+                test_res[valid_cols] = discretizer.transform(test_res[valid_cols])
+        elif op == "quantile_binning":
+            discretizer = KBinsDiscretizer(n_bins=5, encode="ordinal", strategy="quantile", subsample=None)
+            train_res[valid_cols] = discretizer.fit_transform(train_res[valid_cols])
+            if all(c in test_res.columns for c in valid_cols):
+                test_res[valid_cols] = discretizer.transform(test_res[valid_cols])
         elif op == "date_features":
             for col in valid_cols:
                 if col in train_res.columns:
