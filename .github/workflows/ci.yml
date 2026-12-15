@@ -28,4 +28,6 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run test suite
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY || 'dummy-ci-key' }}
         run: python -m pytest tests/ -v
