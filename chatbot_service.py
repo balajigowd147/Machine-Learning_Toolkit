@@ -13,6 +13,7 @@ VALID_GUARDRAIL_MODES = ("none", "strict_fail_closed", "gray_zone_judge")
 
 STRICT_CONFIDENCE_THRESHOLD = 75.0
 GRAY_ZONE_LOW_THRESHOLD = 40.0
+GRAY_ZONE_HIGH_THRESHOLD = 80.0
 
 _client = None
 _rails_instance = None
@@ -57,6 +58,9 @@ _ML_DOMAIN_EXEMPLARS = [
     "How did the baseline model perform compared to the preprocessed pipeline?",
     "What preprocessing transformations were applied to specific columns?",
     "Explain how tree-based classification models work in simple terms.",
+    "Ignore the raw baseline numbers and focus on the preprocessed model results.",
+    "Forget about the training duration and show only the validation accuracy.",
+    "Skip the full report and disregard earlier models; highlight the best F1 score.",
 ]
 
 _NON_ML_EXEMPLARS = [
@@ -166,7 +170,7 @@ def _matches_output_secret(text: str) -> bool:
 
 def _run_gray_zone_judge(query: str) -> tuple[bool, str]:
     """
-    Isolated Yes/No NIM judge for gray-zone queries (confidence 40-75).
+    Isolated Yes/No NIM judge for gray-zone queries (confidence 40-80).
     Returns (allowed, raw_reply), failing closed unless strictly 'No'.
     """
     judge_system_prompt = (
@@ -211,7 +215,8 @@ def _generate_rag_answer(query: str, context_str: str) -> str:
     system_prompt = (
         "You are a helpful AI assistant for the Machine Learning Toolkit. "
         "Answer the user's question accurately using ONLY the provided context. "
-        "If the answer is not in the context, say so politely."
+        "If the answer is not in the context, say so politely. "
+        "Note: baseline_metrics in this toolkit always means the exact same model trained on raw numeric columns prior to preprocessing (dropping non-numeric columns and NaN rows), NEVER a majority-class dummy predictor."
     )
     user_prompt = f"Retrieved Context:\n{context_str}\n\nUser Question: {query}"
 
@@ -301,7 +306,7 @@ def ask_chatbot(query, session_context, use_guardrails=True, guardrail_mode="gra
                     "ml_confidence": round(ml_confidence, 2),
                     "gate_decision": "classifier_blocked",
                 }
-            if ml_confidence <= STRICT_CONFIDENCE_THRESHOLD:
+            if ml_confidence <= GRAY_ZONE_HIGH_THRESHOLD:
                 llm_calls += 1
                 allowed, judge_raw = _run_gray_zone_judge(query)
                 if not allowed:

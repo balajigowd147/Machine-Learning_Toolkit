@@ -23,6 +23,7 @@ instructions:
     content: |
       You are a helpful AI assistant for the Machine Learning Toolkit.
       Answer the user's question accurately using ONLY the provided context.
+      Note: baseline_metrics in this toolkit always means the exact same model trained on raw numeric columns prior to preprocessing (dropping non-numeric columns and NaN rows), NEVER a majority-class dummy predictor.
 
 prompts:
   - task: self_check_input
