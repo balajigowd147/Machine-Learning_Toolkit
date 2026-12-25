@@ -56,11 +56,11 @@ def before_after_table(training_results):
             change = round(float(after_value) - float(before_value), 4)
 
             if change == 0:
-                verdict = "➖ same"
+                verdict = "Unchanged"
             elif (change < 0) == lower_is_better(metric):
-                verdict = "✅ improved"
+                verdict = "Improved"
             else:
-                verdict = "⚠️ worse"
+                verdict = "Worse"
 
             rows.append(
                 {

@@ -11,6 +11,40 @@ st.set_page_config(
     layout="wide"
 )
 
+st.markdown(
+    """
+    <style>
+        .block-container {
+            padding-top: 2rem;
+            padding-bottom: 2.5rem;
+        }
+        [data-testid="stMetric"] {
+            background-color: rgba(128, 128, 128, 0.06);
+            border: 1px solid rgba(128, 128, 128, 0.18);
+            border-radius: 8px;
+            padding: 0.75rem 1rem;
+        }
+        [data-testid="stMetricLabel"] p {
+            font-size: 0.85rem;
+            font-weight: 500;
+            opacity: 0.85;
+        }
+        hr {
+            margin-top: 1.25rem;
+            margin-bottom: 1.25rem;
+            opacity: 0.35;
+        }
+        h1 {
+            letter-spacing: -0.02em;
+        }
+        h2, h3 {
+            letter-spacing: -0.01em;
+        }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 if not os.getenv("NVIDIA_API_KEY"):
     st.error("NVIDIA_API_KEY not found. Please add it to your .env file.")
     st.stop()
@@ -60,7 +94,7 @@ def reset_ai_state(reset_target=False):
         st.session_state.previous_target = None
 
 
-st.sidebar.header("⚙ Dataset Configuration")
+st.sidebar.header("Dataset Configuration")
 
 uploaded_file = st.sidebar.file_uploader(
     "Upload Dataset",
@@ -102,7 +136,7 @@ else:
     df = st.session_state.df
 
 if df is None:
-    st.info("👈 Upload a CSV or JSON dataset from the sidebar to begin.")
+    st.info("Upload a CSV or JSON dataset from the sidebar to begin.")
     st.stop()
 
 
@@ -120,12 +154,12 @@ st.session_state.previous_target = target
 
 tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
     [
-        "📊 Data Summary",
-        "🧠 AI Analysis",
-        "📈 Visualization",
-        "🤖 Train & Evaluate",
-        "🏆 Compare & Insights",
-        "💬 AI Assistant",
+        "Data Summary",
+        "AI Analysis",
+        "Visualization",
+        "Train & Evaluate",
+        "Compare & Insights",
+        "AI Assistant",
     ]
 )
 
@@ -142,7 +176,7 @@ with tab4:
     train.render(df, target)
 
 with tab5:
-    st.header("🏆 Compare & Insights")
+    st.header("Compare & Insights")
 
     plan = st.session_state.ml_plan or {}
 

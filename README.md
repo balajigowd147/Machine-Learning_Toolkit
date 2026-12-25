@@ -174,14 +174,16 @@ Evaluated across **10 tabular datasets** (6 classification, 4 regression):
 | Average Latency | **11.17 s** |
 
 <details>
-<summary>Per-Dataset Benchmark Breakdown (Raw Baseline vs. AI-Preprocessed)</summary>
+<summary>Per-Dataset Benchmark Breakdown (Raw Numeric Baseline vs. AI-Preprocessed)</summary>
 
-| Dataset | Problem Type | Best Model | Raw Baseline Score | AI-Preprocessed Score | Latency (s) |
+> **Note:** **Raw Numeric Baseline** drops non-numeric columns and NaN rows before fitting the baseline estimator. **Scikit-Learn Diabetes Progression (Regression)** uses `sklearn.datasets.load_diabetes()`, not the Pima `diabetes.csv` classification dataset.
+
+| Dataset | Problem Type | Best Model | Raw Numeric Baseline Score | AI-Preprocessed Score | Latency (s) |
 | :--- | :--- | :--- | :---: | :---: | :---: |
 | Breast Cancer (Binary) | classification | Logistic Regression | 0.9588 (F1) | 0.9649 (F1) | 7.25 |
 | Iris (Multiclass) | classification | Random Forest | 0.9286 (F1) | 0.8997 (F1) | 6.68 |
 | Wine (Multiclass) | classification | Random Forest | 1.0000 (F1) | 1.0000 (F1) | 25.51 |
-| Diabetes (Regression) | regression | Ridge | 54.4724 (RMSE) | 54.4724 (RMSE) | 5.25 |
+| Scikit-Learn Diabetes Progression (Regression) | regression | Ridge | 54.4724 (RMSE) | 54.4724 (RMSE) | 5.25 |
 | California Housing (Regression) | regression | Ridge | 0.7154 (RMSE) | 0.7154 (RMSE) | 12.55 |
 | Synthetic Binary (Classification) | classification | Gradient Boosting | 0.9481 (F1) | 0.9375 (F1) | 7.97 |
 | Synthetic Multiclass (Classification) | classification | Gradient Boosting | 0.8066 (F1) | 0.8125 (F1) | 10.07 |

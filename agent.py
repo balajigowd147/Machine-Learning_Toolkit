@@ -44,7 +44,7 @@ def sanitize_profile(profile):
         return profile
 
 
-def build_prompt(profile):
+def build_prompt(profile, validation_error=None):
 
     sanitized_profile = sanitize_profile(profile)
 
@@ -608,13 +608,30 @@ DATASET PROFILE
 {profile_text}
 """
 
+    if validation_error:
+        prompt += f"""
+============================================================
+PREVIOUS ATTEMPT VALIDATION ERROR (FIX THIS)
+============================================================
+
+Your previous response failed validation with this exact error:
+{validation_error}
+
+Fix that error and return the complete corrected JSON plan once:
+- Do NOT put "zero_as_missing" inside "feature_engineering" (it is a top-level field).
+- Do NOT preprocess, encode, scale, impute, or remove the target column.
+- Use ONLY allowlisted operations, models, and metrics defined above.
+- Output a single valid JSON object between JSON_PLAN_START and JSON_PLAN_END.
+"""
+
     return prompt
 
 
-def ask_agent(profile):
+def ask_agent(profile, validation_error=None):
 
     prompt = build_prompt(
-        profile
+        profile,
+        validation_error=validation_error,
     )
 
     response = get_client().chat.completions.create(

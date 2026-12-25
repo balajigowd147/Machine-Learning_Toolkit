@@ -69,7 +69,7 @@ def _show_actions(cleaning, key, empty_text):
 
 def _show_plan(ml_plan):
     st.divider()
-    st.subheader("🤖 AI Recommended ML Plan")
+    st.subheader("Recommended ML Plan")
 
     # Problem
     problem = ml_plan.get("problem", {})
@@ -81,7 +81,7 @@ def _show_plan(ml_plan):
         st.write(f"**Classes:** {problem.get('classes')}")
 
     # Data cleaning
-    st.markdown("### 🧹 Data Cleaning")
+    st.markdown("### Data Cleaning")
     cleaning = ml_plan.get("data_cleaning", {})
 
     if cleaning.get("duplicates", {}).get("required", False):
@@ -101,7 +101,7 @@ def _show_plan(ml_plan):
         )
 
     # Feature engineering
-    st.markdown("### 🛠 Feature Engineering")
+    st.markdown("### Feature Engineering")
     feature_engineering = ml_plan.get("feature_engineering", [])
 
     if feature_engineering:
@@ -114,7 +114,7 @@ def _show_plan(ml_plan):
         st.write("No feature engineering recommended.")
 
     # Feature removal
-    st.markdown("### 🗑 Feature Removal")
+    st.markdown("### Feature Removal")
     removed_columns = []
 
     for item in ml_plan.get("feature_removal", []):
@@ -129,17 +129,17 @@ def _show_plan(ml_plan):
         st.write("No feature removal recommended.")
 
     # Models
-    st.markdown("### 🤖 Recommended Models")
+    st.markdown("### Recommended Models")
     models = ml_plan.get("models", [])
 
     if models:
         for model in models:
-            st.write(f"• {model}")
+            st.write(f"- {model}")
     else:
         st.write("No models recommended.")
 
     # Metrics
-    st.markdown("### 📏 Evaluation Metrics")
+    st.markdown("### Evaluation Metrics")
     metrics = ml_plan.get("metrics", [])
 
     if metrics:
@@ -148,7 +148,7 @@ def _show_plan(ml_plan):
         st.write("No metrics recommended.")
 
 def render(df, target):
-    st.header("🧠 AI Dataset Analysis")
+    st.header("AI Analysis")
 
     st.write(
         """
@@ -159,40 +159,47 @@ def render(df, target):
         """
     )
 
-    if st.button("🚀 Analyze Dataset", type="primary"):
+    if st.button("Analyze Dataset", type="primary"):
         try:
             used_fallback = False
 
             with st.spinner("Analyzing dataset with AI..."):
                 profile = analyze_dataset(df, target)
                 st.session_state.dataset_profile = profile
-                # The model's output varies, so try up to 2 times
-                for attempt in (1, 2):
+                # Retry with validation feedback (up to 3 total attempts)
+                last_error = None
+                result = None
+                ml_plan = None
+                plan_succeeded = False
 
-                    result = ask_agent(profile)
+                from plan_schema import validate_ml_plan
 
-                    with st.expander(f"🔍 Raw Nemotron response (debug, attempt {attempt})"):
-                        st.code(result)
+                for attempt in range(1, 4):
+                    result = ask_agent(profile, validation_error=last_error)
 
                     try:
                         plan = extract_json_from_response(result)
+                        candidate_plan = extract_ml_plan(plan)
+                        candidate_plan = sanitize_plan(candidate_plan)
+                        validate_ml_plan(candidate_plan, df=df)
+                        ml_plan = candidate_plan
+                        plan_succeeded = True
                         break
 
-                    except ValueError:
-                        if attempt == 2:
-                            raise
+                    except Exception as err:
+                        last_error = str(err)
+                        with st.expander(f"Show raw model response (attempt {attempt})", expanded=False):
+                            st.code(result)
 
-                        st.warning(
-                            "The AI's answer was not valid JSON. Asking again..."
-                        )
+                        if attempt < 3:
+                            st.warning(
+                                f"Attempt {attempt} failed validation ({err}). Retrying with feedback..."
+                            )
 
-                try:
-                    ml_plan = extract_ml_plan(plan)
-                    ml_plan = sanitize_plan(ml_plan)
-                    from plan_schema import validate_ml_plan
-                    validate_ml_plan(ml_plan, df=df)
-                except Exception as val_err:
-                    st.warning(f"AI plan validation failed ({val_err}), using default fallback plan.")
+                if not plan_succeeded:
+                    st.warning(
+                        f"AI plan validation failed after 3 attempts ({last_error}), using default fallback plan."
+                    )
                     ml_plan = {}
 
                 ml_plan, used_fallback = _apply_fallback(ml_plan, df, target)
@@ -217,9 +224,6 @@ def render(df, target):
     if not st.session_state.ai_result:
         return
 
-    st.divider()
-    st.subheader("🧠 AI Dataset Analysis")
-
     result = st.session_state.ai_result
 
     if "JSON_PLAN_START" in result:
@@ -228,7 +232,20 @@ def render(df, target):
         json_start = result.find("{")
         natural_language = result[:json_start] if json_start != -1 else result
 
-    st.markdown(natural_language)
+    natural_language = natural_language.strip()
+    if "SECTION 2:" in natural_language:
+        natural_language = natural_language.split("SECTION 2:", 1)[0].strip()
+    if "SECTION 1:" in natural_language:
+        natural_language = natural_language.rsplit("SECTION 1:", 1)[1].strip()
+    elif "SECTION 1" in natural_language:
+        natural_language = natural_language.rsplit("SECTION 1", 1)[1].lstrip(": \n").strip()
+
+    if natural_language:
+        st.subheader("Analysis Summary")
+        st.markdown(natural_language)
 
     if st.session_state.ml_plan:
         _show_plan(st.session_state.ml_plan)
+
+    with st.expander("Show raw model response", expanded=False):
+        st.code(result)

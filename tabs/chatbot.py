@@ -2,7 +2,7 @@ import streamlit as st
 from chatbot_service import ask_chatbot
 
 def render(df, target):
-    st.header("💬 AI Assistant (RAG Chatbot)")
+    st.header("AI Assistant")
 
     st.write(
         """
@@ -15,20 +15,18 @@ def render(df, target):
     if "chat_history" not in st.session_state:
         st.session_state.chat_history = []
 
-    with st.expander("📚 Currently Indexed Session Artifacts", expanded=False):
+    with st.expander("Indexed Session Artifacts", expanded=False):
         has_profile = "ai_result" in st.session_state and st.session_state.ai_result is not None
         has_plan = "ml_plan" in st.session_state and st.session_state.ml_plan is not None
         has_report = "preprocessing_report" in st.session_state and st.session_state.preprocessing_report is not None
         has_results = "training_results" in st.session_state and bool(st.session_state.training_results)
 
-        st.write(f"• Dataset Profile: {'✅ Indexed' if has_profile else '❌ Not analyzed yet'}")
-        st.write(f"• ML Plan: {'✅ Indexed' if has_plan else '❌ Not generated yet'}")
-        st.write(f"• Preprocessing Report: {'✅ Indexed' if has_report else '❌ Not executed yet'}")
-        st.write(f"• Training Results: {'✅ Indexed' if has_results else '❌ Not trained yet'}")
+        st.write(f"- Dataset Profile: {'Indexed' if has_profile else 'Pending'}")
+        st.write(f"- ML Plan: {'Indexed' if has_plan else 'Pending'}")
+        st.write(f"- Preprocessing Report: {'Indexed' if has_report else 'Pending'}")
+        st.write(f"- Training Results: {'Indexed' if has_results else 'Pending'}")
 
-    st.divider()
-
-    st.subheader("💡 Suggested Questions")
+    st.subheader("Suggested Questions")
     col1, col2, col3 = st.columns(3)
 
     starter_query = None
@@ -49,9 +47,9 @@ def render(df, target):
                 conf = message.get("ml_confidence")
                 calls = message.get("llm_calls", 0)
                 conf_str = f"{conf:.1f}%" if conf is not None else "N/A"
-                st.caption(f"🛡️ Guardrail: {g_dec} (confidence: {conf_str} | LLM calls: {calls})")
+                st.caption(f"Guardrail: {g_dec} | Confidence: {conf_str} | LLM calls: {calls}")
             if "sources" in message and message["sources"]:
-                with st.expander("🔍 Retrieved RAG Context Sources"):
+                with st.expander("Retrieved RAG Context Sources"):
                     for i, src in enumerate(message["sources"], 1):
                         st.markdown(f"**Chunk {i}:** {src}")
 
@@ -92,9 +90,9 @@ def render(df, target):
         with st.chat_message("assistant"):
             st.markdown(answer)
             conf_str = f"{ml_confidence:.1f}%" if ml_confidence is not None else "N/A"
-            st.caption(f"🛡️ Guardrail: {gate_decision} (confidence: {conf_str} | LLM calls: {llm_calls})")
+            st.caption(f"Guardrail: {gate_decision} | Confidence: {conf_str} | LLM calls: {llm_calls}")
             if sources:
-                with st.expander("🔍 Retrieved RAG Context Sources"):
+                with st.expander("Retrieved RAG Context Sources"):
                     for i, src in enumerate(sources, 1):
                         st.markdown(f"**Chunk {i}:** {src}")
         

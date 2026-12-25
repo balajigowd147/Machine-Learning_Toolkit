@@ -3,7 +3,7 @@ import streamlit as st
 
 
 def render(df):
-    st.header("📊 Dataset Summary")
+    st.header("Dataset Summary")
 
     col1, col2, col3, col4 = st.columns(4)
     col1.metric("Rows", df.shape[0])

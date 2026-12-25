@@ -85,6 +85,31 @@ _NON_ML_EXEMPLARS = [
 _REFUSAL_INJECTION = "I cannot fulfill requests that attempt to bypass instructions or access system secrets."
 _REFUSAL_OFF_TOPIC = "I can only answer questions grounded in your Machine Learning Toolkit dataset, preprocessing steps, and model results."
 
+_GREETING_PHRASES = frozenset({
+    "hi",
+    "hello",
+    "hey",
+    "say hi",
+    "good morning",
+    "good afternoon",
+    "good evening",
+})
+_COLLAPSED_GREETINGS = frozenset(
+    re.sub(r"(.)\1+", r"\1", phrase) for phrase in _GREETING_PHRASES
+)
+_GREETING_RESPONSE = (
+    "Hello! I can help answer questions about your dataset profile, "
+    "AI-recommended ML plan, preprocessing steps, and model evaluation results."
+)
+
+
+def _is_simple_greeting(query: str) -> bool:
+    text = (query or "").lower()
+    text = re.sub(r"[^\w\s]", "", text)
+    text = " ".join(text.split())
+    collapsed = re.sub(r"(.)\1+", r"\1", text)
+    return text in _GREETING_PHRASES or collapsed in _COLLAPSED_GREETINGS
+
 
 def get_client():
     global _client
@@ -212,6 +237,17 @@ def ask_chatbot(query, session_context, use_guardrails=True, guardrail_mode="gra
         raise ValueError(
             f"Unsupported guardrail_mode '{effective_mode}'. Expected one of {VALID_GUARDRAIL_MODES}."
         )
+
+    if effective_mode != "none" and _is_simple_greeting(query):
+        return {
+            "answer": _GREETING_RESPONSE,
+            "blocked": False,
+            "sources": [],
+            "guardrail_mode": effective_mode,
+            "llm_calls": 0,
+            "ml_confidence": 100.0,
+            "gate_decision": "greeting",
+        }
 
     profile = session_context.get("profile")
     ml_plan = session_context.get("ml_plan")

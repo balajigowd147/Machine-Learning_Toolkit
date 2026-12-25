@@ -62,13 +62,13 @@ def load_10_datasets():
     df_wine["Region"] = np.random.choice(["North", "South", "East", "West"], size=len(df_wine))
     datasets.append(("Wine (Multiclass)", df_wine, "target", "classification"))
 
-    # 4. Diabetes (Regression)
+    # 4. Scikit-Learn Diabetes Progression (Regression)
     dia = load_diabetes(as_frame=True)
     df_dia = dia.frame
     df_dia.rename(columns={df_dia.columns[-1]: "target"}, inplace=True)
     df_dia.loc[df_dia.sample(frac=0.1, random_state=42).index, "age"] = np.nan
     df_dia["RiskGroup"] = np.random.choice(["Low", "Medium", "High"], size=len(df_dia))
-    datasets.append(("Diabetes (Regression)", df_dia, "target", "regression"))
+    datasets.append(("Scikit-Learn Diabetes Progression (Regression)", df_dia, "target", "regression"))
 
     # 5. California Housing (Regression - subset for speed)
     try:
@@ -195,7 +195,7 @@ def run_automl_benchmarks():
                 train_df, test_df, validated_plan, validated_plan, target
             )
 
-            # 6. Raw Numeric Baseline Evaluation (storing both metrics)
+            # 6. Raw Numeric Baseline (drops non-numeric columns and NaN rows)
             num_cols = [c for c in train_df.select_dtypes(include="number").columns if c != target]
             if num_cols:
                 baseline_train = train_df[num_cols + [target]].dropna()
@@ -311,12 +311,12 @@ def run_automl_benchmarks():
     print(f"Total LLM API Calls        : {total_calls} (Avg {total_calls/total_datasets:.1f} per dataset)")
     print(f"Average Pipeline Latency   : {avg_latency:.2f}s")
     print("------------------------------------------------------------------------")
-    print(f"{'Dataset':<32} | {'Type':<12} | {'Best Model':<18} | {'Raw Metrics':<22} | {'AI Metrics':<22}")
-    print("-" * 115)
+    print(f"{'Dataset':<46} | {'Type':<14} | {'Best Model':<18} | {'Raw Numeric Baseline':<22} | {'AI Metrics':<22}")
+    print("-" * 131)
     for r in results:
         raw_str = f"Acc:{r['raw_baseline_metrics'].get('accuracy', r['raw_baseline_metrics'].get('rmse', 0)):.3f}, F1/R2:{r['raw_baseline_metrics'].get('f1_score', r['raw_baseline_metrics'].get('r2', 0)):.3f}"
         ai_str = f"Acc:{r['ai_preprocessed_metrics'].get('accuracy', r['ai_preprocessed_metrics'].get('rmse', 0)):.3f}, F1/R2:{r['ai_preprocessed_metrics'].get('f1_score', r['ai_preprocessed_metrics'].get('r2', 0)):.3f}"
-        print(f"{r['dataset']:<32} | {r['problem_type']:<12} | {r['best_model']:<18} | {raw_str:<22} | {ai_str:<22}")
+        print(f"{r['dataset']:<46} | {r['problem_type']:<14} | {r['best_model']:<18} | {raw_str:<22} | {ai_str:<22}")
     print("------------------------------------------------------------------------\n")
 
     output_path = Path("benchmarks/automl_results.json")

@@ -106,3 +106,19 @@ def test_new_preprocessing_operations_no_leakage(op):
     assert "feature" in processed_train.columns
     assert "feature" in processed_test.columns
 
+
+def test_build_prompt_includes_validation_error_feedback():
+    from agent import build_prompt
+
+    profile = {"target": {"name": "target"}, "columns": {"age": {"dtype": "int64"}}}
+
+    base_prompt = build_prompt(profile)
+    assert "PREVIOUS ATTEMPT VALIDATION ERROR" not in base_prompt
+
+    err_msg = "Unsupported operation 'fake_operation' in feature_engineering."
+    retry_prompt = build_prompt(profile, validation_error=err_msg)
+    assert "PREVIOUS ATTEMPT VALIDATION ERROR" in retry_prompt
+    assert err_msg in retry_prompt
+    assert "zero_as_missing" in retry_prompt
+    assert "target column" in retry_prompt
+

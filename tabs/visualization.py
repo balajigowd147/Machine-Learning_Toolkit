@@ -70,7 +70,7 @@ def _expand_viz(df, viz):
 
 
 def render(df):
-    st.header("📈 AI Recommended Visualizations")
+    st.header("Recommended Visualizations")
 
     ml_plan = st.session_state.ml_plan
 
@@ -94,7 +94,8 @@ def render(df):
     ]
 
     for index, viz in enumerate(visualizations):
-        st.divider()
+        if index > 0:
+            st.divider()
         st.subheader(f"{index + 1}. {viz.get('type')}")
 
         for key, label in labels:
@@ -107,7 +108,7 @@ def render(df):
                 st.write(f"**{label}:** {value}")
 
         if viz.get("reason"):
-            with st.expander("💡 Why this visualization?"):
+            with st.expander("Why this visualization?"):
                 st.write(viz.get("reason"))
 
         if st.button("Generate Plot", key=f"generate_plot_{index}"):

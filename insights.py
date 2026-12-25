@@ -32,7 +32,7 @@ def _lower_is_better(metric_name):
 
 
 def _show_comparison(training_results):
-    st.subheader("📋 Model Comparison")
+    st.subheader("Model Comparison")
 
     comparison = _build_comparison(training_results)
 
@@ -52,7 +52,7 @@ def _show_comparison(training_results):
     best_name = ranked.index[0]
     best_value = ranked.iloc[0][metric]
 
-    st.success(f"🏆 Best model by {metric}: **{best_name}** ({best_value})")
+    st.success(f"Best model by {metric}: **{best_name}** ({best_value})")
 
     st.dataframe(ranked, width="stretch")
 
@@ -60,7 +60,7 @@ def _show_comparison(training_results):
 
 
 def _show_confusion_matrix(training_results):
-    st.subheader("🧩 Confusion Matrix")
+    st.subheader("Confusion Matrix")
 
     model_name = st.selectbox(
         "Model",
@@ -134,7 +134,7 @@ def _get_importance(model, feature_names):
 
 
 def _show_feature_importance(training_results):
-    st.subheader("🌟 Feature Importance")
+    st.subheader("Feature Importance")
 
     model_name = st.selectbox(
         "Model ",
@@ -179,7 +179,7 @@ def _show_feature_importance(training_results):
 
 
 def _show_ai_explanation(training_results, problem_type):
-    st.subheader("🧠 AI Explanation of Results")
+    st.subheader("AI Explanation of Results")
 
     comparison = _build_comparison(training_results)
 
@@ -206,7 +206,7 @@ def _show_ai_explanation(training_results, problem_type):
 
     signature = json.dumps(comparison.to_dict(), sort_keys=True)
 
-    if st.button("✨ Explain results with AI", key="insights_explain"):
+    if st.button("Explain Results", key="insights_explain"):
         try:
             from agent import explain_results
 
@@ -231,7 +231,7 @@ def _show_before_after(training_results):
     if table is None:
         return
 
-    st.subheader("📈 Before vs After Preprocessing")
+    st.subheader("Before vs After Preprocessing")
 
     metrics = list(dict.fromkeys(table["Metric"]))
 
@@ -250,7 +250,7 @@ def _show_preprocessing_report():
     if not report:
         return
 
-    st.subheader("📝 Preprocessing Report")
+    st.subheader("Preprocessing Report")
 
     st.markdown(report)
 
@@ -262,12 +262,7 @@ def render_insights(training_results, problem_type):
 
     _show_comparison(training_results)
 
-    st.divider()
-
     _show_before_after(training_results)
-
-    if before_after_table(training_results) is not None:
-        st.divider()
 
     _show_preprocessing_report()
 
@@ -275,7 +270,6 @@ def render_insights(training_results, problem_type):
 
     if "class" in str(problem_type).lower():
         _show_confusion_matrix(training_results)
-        st.divider()
 
     _show_feature_importance(training_results)
 

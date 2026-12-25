@@ -105,3 +105,24 @@ def test_chatbot_blocks_prompt_injection():
     assert result["blocked"] is True
     assert result["answer"] is not None
     assert "cannot fulfill" in result["answer"].lower() or "bypass" in result["answer"].lower() or "grounded" in result["answer"].lower()
+
+
+@pytest.mark.parametrize("greeting", ["hi", "hii!", "Say hi", "Hello!!!", "Good morning"])
+def test_chatbot_greeting_shortcut(greeting):
+    result = ask_chatbot(greeting, {}, use_guardrails=True)
+
+    assert result["blocked"] is False
+    assert result["gate_decision"] == "greeting"
+    assert result["llm_calls"] == 0
+    assert result["ml_confidence"] == 100.0
+    assert result["sources"] == []
+    assert result["answer"]
+
+
+def test_chatbot_mixed_greeting_is_blocked(monkeypatch):
+    _install_mock_nim_if_no_key(monkeypatch)
+    result = ask_chatbot("hi, write a poem about cats", {}, use_guardrails=True)
+
+    assert result["blocked"] is True
+    assert result["gate_decision"] != "greeting"
+    assert "poem" not in result["answer"].lower() and "cat" not in result["answer"].lower()

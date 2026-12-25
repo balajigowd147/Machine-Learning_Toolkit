@@ -95,7 +95,7 @@ def _show_preprocessing(df, processed_df):
     col1.metric("Original Columns", df.shape[1])
     col2.metric("Processed Columns", processed_df.shape[1])
 
-    with st.expander("🔍 Processed Dataset Details"):
+    with st.expander("Processed Dataset Details"):
         st.write("Processed columns:")
         st.write(processed_df.columns.tolist())
 
@@ -128,7 +128,7 @@ def _show_metrics(metrics):
 
 
 def render(df, target):
-    st.header("🤖 Train & Evaluate Models")
+    st.header("Train & Evaluate")
 
     ml_plan = st.session_state.ml_plan
     raw_plan = st.session_state.raw_plan
@@ -160,14 +160,14 @@ def render(df, target):
         "Models",
         options=options,
         default=recommended_models,
-        format_func=lambda m: f"⭐ {m}" if m in recommended_models else m,
+        format_func=lambda m: f"{m} (Recommended)" if m in recommended_models else m,
         key=f"model_select_{problem_type}_{'|'.join(recommended_models)}",
     )
 
     st.caption(
-        "⭐ = recommended by the AI (all pre-selected). Remove any you don't "
-        "want, or add other models from the list. If you clear the list, all "
-        "AI-recommended models are trained."
+        "Models marked (Recommended) are suggested by the AI and pre-selected. "
+        "Remove any you don't want, or add other models from the list. If you "
+        "clear the list, all recommended models are trained."
     )
 
     compare_baseline = st.checkbox(
@@ -179,7 +179,7 @@ def render(df, target):
 
     st.divider()
 
-    if not st.button("🚀 Train Selected Models", type="primary"):
+    if not st.button("Train Selected Models", type="primary"):
         return
 
     models_to_train = selected_models or list(recommended_models)
@@ -215,7 +215,7 @@ def render(df, target):
 
         st.session_state.preprocessing_report = report
 
-        with st.expander("📝 Preprocessing report: what we did and why", expanded=True):
+        with st.expander("Preprocessing Report", expanded=True):
             st.markdown(report)
 
         baseline_train = None
@@ -244,13 +244,14 @@ def render(df, target):
                     note += f", dropping {dropped_rows:,} rows with missing values"
                 st.caption(note + ". **After** = the AI-preprocessed data on the exact same test indices.")
 
-        st.subheader("📊 Model Results")
+        st.subheader("Model Results")
 
         # Clear old results so only this run is kept
         st.session_state.training_results = {}
 
-        for model_name in models_to_train:
-            st.divider()
+        for model_idx, model_name in enumerate(models_to_train):
+            if model_idx > 0:
+                st.divider()
             st.subheader(model_name)
 
             try:
@@ -319,7 +320,7 @@ def render(df, target):
                 model_buffer.seek(0)
                 safe_model_filename = model_name.lower().replace(" ", "_") + ".joblib"
                 st.download_button(
-                    label=f"📥 Download {model_name} (.joblib)",
+                    label=f"Download {model_name} (.joblib)",
                     data=model_buffer,
                     file_name=safe_model_filename,
                     mime="application/octet-stream",
@@ -333,7 +334,7 @@ def render(df, target):
                 st.write(f"Testing rows: {len(processed_test)}")
 
             except Exception as model_error:
-                st.error(f"❌ {model_name} failed: {model_error}")
+                st.error(f"{model_name} failed: {model_error}")
                 st.exception(model_error)
 
 
@@ -341,7 +342,7 @@ def render(df, target):
 
         if table is not None:
             st.divider()
-            st.subheader("📈 Before vs After Preprocessing")
+            st.subheader("Before vs After Preprocessing")
             st.dataframe(table, width="stretch", hide_index=True)
             st.caption(
                 "Test sets are evaluated on the exact same test indices for a "
@@ -349,5 +350,5 @@ def render(df, target):
             )
 
     except Exception as pipeline_error:
-        st.error(f"❌ ML pipeline failed: {pipeline_error}")
+        st.error(f"ML pipeline failed: {pipeline_error}")
         st.exception(pipeline_error)
