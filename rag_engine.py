@@ -32,6 +32,23 @@ def build_knowledge_chunks(profile=None, ml_plan=None, preprocessing_report=None
         "Toolkit Documentation: baseline_metrics represents the exact same model trained on raw numeric columns before preprocessing (not a majority-class baseline)."
     )
 
+    # 1a. Concise Model Architectures
+    chunks.append(
+        "Architecture Doc - HistGradientBoosting: A sequential residual boosting model where each tree corrects errors of prior trees; uses histogram binning (up to 255 discrete bins) to smooth noise and speed up split discovery; natively handles missing values by learning optimal split directions."
+    )
+    chunks.append(
+        "Architecture Doc - Random Forest: An ensemble of parallel bagged decision trees that reduces variance by averaging predictions from multiple deep trees trained on bootstrap samples."
+    )
+    chunks.append(
+        "Architecture Doc - Gradient Boosting: A sequential boosting ensemble that builds exact-split trees to minimize a loss function by following the negative gradient (residuals)."
+    )
+    chunks.append(
+        "Architecture Doc - Logistic Regression: A linear model that estimates probabilities using a logistic function, creating a linear decision boundary between classes."
+    )
+    chunks.append(
+        "Architecture Doc - KNN: A distance-based instance learner that classifies based on the majority label of the K nearest neighbors; highly sensitive to feature scaling, skew, and invalid zeros."
+    )
+
     # 2. Session artifacts (STRICTLY EXCLUDING sample_rows)
     if isinstance(profile, dict):
         safe_profile = {k: v for k, v in profile.items() if k != "sample_rows"}
@@ -46,12 +63,33 @@ def build_knowledge_chunks(profile=None, ml_plan=None, preprocessing_report=None
 
     if training_results:
         summary_results = {}
+        comparison_rows = ["Model | Baseline | After | Change | Verdict"]
+        
         for m_name, res in training_results.items():
-            summary_results[m_name] = {
-                "metrics": res.get("metrics"),
-                "baseline_metrics": res.get("baseline_metrics")
-            }
+            metrics = res.get("metrics") or {}
+            baseline = res.get("baseline_metrics") or {}
+            summary_results[m_name] = {"metrics": metrics, "baseline_metrics": baseline}
+            
+            # Pick primary metric (accuracy for classification, r2 for regression, or first available)
+            primary_metric = "accuracy" if "accuracy" in metrics else ("r2" if "r2" in metrics else None)
+            if not primary_metric and metrics:
+                primary_metric = list(metrics.keys())[0]
+            
+            if primary_metric and primary_metric in metrics and primary_metric in baseline:
+                m_val = metrics[primary_metric]
+                b_val = baseline[primary_metric]
+                diff = m_val - b_val
+                # Metrics like MAE/MSE are better if they decrease
+                is_error_metric = any(x in primary_metric.lower() for x in ["mae", "mse", "rmse", "error"])
+                improved = diff < 0 if is_error_metric else diff > 0
+                
+                verdict = "Improved" if improved else "No Change" if abs(diff) < 1e-6 else "Regressed"
+                change_str = f"{diff:+.4f}"
+                comparison_rows.append(f"{m_name} | {b_val:.4f} | {m_val:.4f} | {change_str} | {verdict}")
+
         chunks.append(f"Model Training Results and Metrics: {json.dumps(summary_results, default=str)}")
+        if len(comparison_rows) > 1:
+            chunks.append(f"Model Performance Comparison Table ({primary_metric or 'Metrics'}):\n" + "\n".join(comparison_rows))
 
     return chunks
 

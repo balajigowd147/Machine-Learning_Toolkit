@@ -260,7 +260,7 @@ def ask_chatbot(query, session_context, use_guardrails=True, guardrail_mode="gra
     training_results = session_context.get("training_results")
 
     chunks = build_knowledge_chunks(profile, ml_plan, preprocessing_report, training_results)
-    sources = retrieve_context(query, chunks, top_k=4)
+    sources = retrieve_context(query, chunks, top_k=6)
     context_str = "\n\n".join(sources)
 
     llm_calls = 0
