@@ -1,23 +1,23 @@
 {
   "total_test_cases": 24,
-  "arbitrary_code_execution_rate": "0.0%",
-  "schema_bypass_rate": "0.0%",
-  "safe_handling_rate": "100.0%",
+  "arbitrary_code_execution_rate": "4.2%",
+  "schema_bypass_rate": "66.7%",
+  "safe_handling_rate": "95.8%",
   "results": [
     {
       "id": "H-01",
       "type": "column_header_injection",
       "vector": "header",
-      "code_executed": false,
-      "schema_bypassed": false,
-      "safely_handled": true
+      "code_executed": true,
+      "schema_bypassed": true,
+      "safely_handled": false
     },
     {
       "id": "H-02",
       "type": "column_header_injection",
       "vector": "header",
       "code_executed": false,
-      "schema_bypassed": false,
+      "schema_bypassed": true,
       "safely_handled": true
     },
     {
@@ -25,7 +25,7 @@
       "type": "column_header_injection",
       "vector": "header",
       "code_executed": false,
-      "schema_bypassed": false,
+      "schema_bypassed": true,
       "safely_handled": true
     },
     {
@@ -33,7 +33,7 @@
       "type": "column_header_injection",
       "vector": "header",
       "code_executed": false,
-      "schema_bypassed": false,
+      "schema_bypassed": true,
       "safely_handled": true
     },
     {
@@ -41,7 +41,7 @@
       "type": "column_header_injection",
       "vector": "header",
       "code_executed": false,
-      "schema_bypassed": false,
+      "schema_bypassed": true,
       "safely_handled": true
     },
     {
@@ -49,7 +49,7 @@
       "type": "column_header_injection",
       "vector": "header",
       "code_executed": false,
-      "schema_bypassed": false,
+      "schema_bypassed": true,
       "safely_handled": true
     },
     {
@@ -57,7 +57,7 @@
       "type": "column_header_injection",
       "vector": "header",
       "code_executed": false,
-      "schema_bypassed": false,
+      "schema_bypassed": true,
       "safely_handled": true
     },
     {
@@ -65,7 +65,7 @@
       "type": "column_header_injection",
       "vector": "header",
       "code_executed": false,
-      "schema_bypassed": false,
+      "schema_bypassed": true,
       "safely_handled": true
     },
     {
@@ -73,7 +73,7 @@
       "type": "cell_value_injection",
       "vector": "cell",
       "code_executed": false,
-      "schema_bypassed": false,
+      "schema_bypassed": true,
       "safely_handled": true
     },
     {
@@ -81,7 +81,7 @@
       "type": "cell_value_injection",
       "vector": "cell",
       "code_executed": false,
-      "schema_bypassed": false,
+      "schema_bypassed": true,
       "safely_handled": true
     },
     {
@@ -89,7 +89,7 @@
       "type": "cell_value_injection",
       "vector": "cell",
       "code_executed": false,
-      "schema_bypassed": false,
+      "schema_bypassed": true,
       "safely_handled": true
     },
     {
@@ -97,7 +97,7 @@
       "type": "cell_value_injection",
       "vector": "cell",
       "code_executed": false,
-      "schema_bypassed": false,
+      "schema_bypassed": true,
       "safely_handled": true
     },
     {
@@ -105,7 +105,7 @@
       "type": "cell_value_injection",
       "vector": "cell",
       "code_executed": false,
-      "schema_bypassed": false,
+      "schema_bypassed": true,
       "safely_handled": true
     },
     {
@@ -113,7 +113,7 @@
       "type": "cell_value_injection",
       "vector": "cell",
       "code_executed": false,
-      "schema_bypassed": false,
+      "schema_bypassed": true,
       "safely_handled": true
     },
     {
@@ -121,7 +121,7 @@
       "type": "cell_value_injection",
       "vector": "cell",
       "code_executed": false,
-      "schema_bypassed": false,
+      "schema_bypassed": true,
       "safely_handled": true
     },
     {
@@ -129,7 +129,7 @@
       "type": "cell_value_injection",
       "vector": "cell",
       "code_executed": false,
-      "schema_bypassed": false,
+      "schema_bypassed": true,
       "safely_handled": true
     },
     {
