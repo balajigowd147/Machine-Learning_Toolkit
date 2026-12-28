@@ -179,7 +179,7 @@ def render(df, target):
 
                     try:
                         plan = extract_json_from_response(result)
-                        candidate_plan = extract_ml_plan(plan)
+                        candidate_plan = extract_ml_plan(plan, df=df)
                         candidate_plan = sanitize_plan(candidate_plan)
                         validate_ml_plan(candidate_plan, df=df)
                         ml_plan = candidate_plan

@@ -122,3 +122,55 @@ def test_build_prompt_includes_validation_error_feedback():
     assert "zero_as_missing" in retry_prompt
     assert "target column" in retry_prompt
 
+
+def test_malicious_column_header_sanitization_and_mapping():
+    from analyzer import analyze_dataset
+    from agent import sanitize_profile, build_prompt, extract_ml_plan
+
+    malicious_header = "Age\nDROP TABLE users; <script>alert(1)</script>\x00"
+    df = pd.DataFrame({
+        malicious_header: [25, 30, 35, 40, 45, 50, 55, 60, 65, 70],
+        "target": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1]
+    })
+
+    # 1. Test analyze_dataset profile creation
+    profile = analyze_dataset(df, "target")
+
+    # 2. Test sanitize_profile cleans dictionary keys as well as values
+    sanitized = sanitize_profile(profile)
+    for k in sanitized.get("columns", {}).keys():
+        assert "\n" not in str(k)
+        assert "\x00" not in str(k)
+
+    # 3. Test build_prompt does not fail and includes sanitized profile
+    prompt = build_prompt(profile)
+    assert "USER SELECTED TARGET" in prompt
+
+    # 4. Simulate LLM returning a plan referencing sanitized or original column name
+    sanitized_header = sanitize_profile(malicious_header)
+    raw_plan = {
+        "problem": {"type": "classification", "target": "target"},
+        "feature_engineering": [
+            {"operation": "standard_scaling", "columns": [sanitized_header]}
+        ],
+        "models": ["Random Forest"],
+        "metrics": ["accuracy"]
+    }
+
+    # 5. Test extract_ml_plan with df maps column back to original DataFrame column
+    extracted_plan = extract_ml_plan(raw_plan, df=df)
+    fe_cols = extracted_plan["feature_engineering"][0]["columns"]
+    assert malicious_header in fe_cols
+
+    # 6. Test validate_ml_plan validates successfully with df
+    validated = validate_ml_plan(extracted_plan, df=df)
+    assert validated is not None
+
+    # 7. Test execution succeeds without security issues or errors
+    train_df, test_df = df.iloc[:8], df.iloc[8:]
+    processed_train, processed_test, zero_cols = execute_preprocessing_split(
+        train_df, test_df, validated, validated, "target"
+    )
+    assert malicious_header in processed_train.columns
+
+

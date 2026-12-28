@@ -31,7 +31,7 @@ MODEL_NAME = "nvidia/nemotron-3.5-lightning-30b-a3b"
 
 def sanitize_profile(profile):
     if isinstance(profile, dict):
-        return {k: sanitize_profile(v) for k, v in profile.items()}
+        return {sanitize_profile(k): sanitize_profile(v) for k, v in profile.items()}
     elif isinstance(profile, list):
         return [sanitize_profile(item) for item in profile]
     elif isinstance(profile, str):
@@ -781,86 +781,129 @@ def extract_ml_plan(plan, df=None):
 
     # validate_ml_plan(plan, df=df)
 
+    col_map = {}
+    if df is not None and hasattr(df, "columns"):
+        for orig_col in df.columns:
+            col_map[orig_col] = orig_col
+            sanitized_orig = sanitize_profile(orig_col)
+            col_map[sanitized_orig] = orig_col
+            if isinstance(orig_col, str):
+                col_map[orig_col.strip()] = orig_col
+                col_map[sanitize_profile(orig_col).strip()] = orig_col
+
+    def _map_col(c):
+        if not isinstance(c, str):
+            return c
+        if c in col_map:
+            return col_map[c]
+        sanitized_c = sanitize_profile(c)
+        if sanitized_c in col_map:
+            return col_map[sanitized_c]
+        for k, orig in col_map.items():
+            if isinstance(k, str) and k.strip().lower() == c.strip().lower():
+                return orig
+        return c
+
+    def _map_columns(cols):
+        if isinstance(cols, list):
+            return [_map_col(c) for c in cols]
+        return _map_col(cols)
+
+    problem = plan.get("problem", {})
+    if isinstance(problem, dict) and "target" in problem:
+        problem = dict(problem)
+        problem["target"] = _map_col(problem["target"])
+
     models = []
-
-    for model in plan.get(
-        "models",
-        []
-    ):
-
-        if isinstance(
-            model,
-            str
-        ):
-
-            models.append(
-                model
-            )
-
-        elif isinstance(
-            model,
-            dict
-        ):
-
-            name = model.get(
-                "name"
-            )
-
+    for model in plan.get("models", []):
+        if isinstance(model, str):
+            models.append(model)
+        elif isinstance(model, dict):
+            name = model.get("name")
             if name:
+                models.append(name)
 
-                models.append(
-                    name
-                )
+    data_cleaning = plan.get("data_cleaning", {})
+    if isinstance(data_cleaning, dict):
+        new_dc = {}
+        for cat, section in data_cleaning.items():
+            if isinstance(section, dict):
+                new_section = dict(section)
+                if "actions" in new_section and isinstance(new_section["actions"], list):
+                    new_actions = []
+                    for act in new_section["actions"]:
+                        if isinstance(act, dict):
+                            new_act = dict(act)
+                            if "columns" in new_act:
+                                new_act["columns"] = _map_columns(new_act["columns"])
+                            if "column" in new_act:
+                                new_act["column"] = _map_col(new_act["column"])
+                            new_actions.append(new_act)
+                        else:
+                            new_actions.append(act)
+                    new_section["actions"] = new_actions
+                new_dc[cat] = new_section
+            else:
+                new_dc[cat] = section
+        data_cleaning = new_dc
 
-    feature_engineering = plan.get(
-        "feature_engineering",
-        []
-    )
+    feature_engineering = []
+    for action in plan.get("feature_engineering", []):
+        if isinstance(action, dict):
+            new_action = dict(action)
+            if "columns" in new_action:
+                new_action["columns"] = _map_columns(new_action["columns"])
+            if "column" in new_action:
+                new_action["column"] = _map_col(new_action["column"])
+            feature_engineering.append(new_action)
+        else:
+            feature_engineering.append(action)
 
-    feature_removal = plan.get(
-        "feature_removal",
-        []
-    )
+    feature_removal = []
+    for item in plan.get("feature_removal", []):
+        if isinstance(item, str):
+            feature_removal.append(_map_col(item))
+        elif isinstance(item, dict):
+            new_item = dict(item)
+            if "columns" in new_item:
+                new_item["columns"] = _map_columns(new_item["columns"])
+            feature_removal.append(new_item)
+        else:
+            feature_removal.append(item)
 
-    visualizations = plan.get(
-        "visualizations",
-        []
-    )
+    zero_as_missing = []
+    for item in plan.get("zero_as_missing", []):
+        if isinstance(item, str):
+            zero_as_missing.append(_map_col(item))
+        elif isinstance(item, dict):
+            new_item = dict(item)
+            if "column" in new_item:
+                new_item["column"] = _map_col(new_item["column"])
+            zero_as_missing.append(new_item)
+        else:
+            zero_as_missing.append(item)
+
+    visualizations = []
+    for vis in plan.get("visualizations", []):
+        if isinstance(vis, dict):
+            new_vis = dict(vis)
+            if "columns" in new_vis:
+                new_vis["columns"] = _map_columns(new_vis["columns"])
+            if "column" in new_vis:
+                new_vis["column"] = _map_col(new_vis["column"])
+            visualizations.append(new_vis)
+        else:
+            visualizations.append(vis)
 
     return {
-        "problem": plan.get(
-            "problem",
-            {}
-        ),
-
-        "data_cleaning": plan.get(
-            "data_cleaning",
-            {}
-        ),
-
-        "feature_engineering": (
-            feature_engineering
-        ),
-
-        "feature_removal": (
-            feature_removal
-        ),
-
-        "visualizations": (
-            visualizations
-        ),
-
-        "zero_as_missing": plan.get(
-            "zero_as_missing",
-            []
-        ),
-
+        "problem": problem,
+        "data_cleaning": data_cleaning,
+        "feature_engineering": feature_engineering,
+        "feature_removal": feature_removal,
+        "visualizations": visualizations,
+        "zero_as_missing": zero_as_missing,
         "models": models,
-
-        "metrics": plan.get(
-            "metrics",
-            []
-        )
+        "metrics": plan.get("metrics", [])
     }
 
 def explain_results(results_text):

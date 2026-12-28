@@ -1,6 +1,6 @@
 # Machine Learning Toolkit
 
-A security-first, leakage-free **Automated Machine Learning (AutoML) and Grounded AI Assistant** built with Streamlit, scikit-learn, FastEmbed, NVIDIA NIM, and NeMo Guardrails.
+A security-first, leakage-free **Automated Machine Learning (AutoML) and Grounded AI Assistant** built with Streamlit, scikit-learn, FastEmbed, and NVIDIA NIM.
 
 Instead of letting an LLM generate and execute arbitrary Python code, this toolkit constrains the LLM to emit a declarative JSON plan validated against strict whitelisted operation registries and executes all stateful preprocessing strictly inside a train/test split boundary.
 
@@ -10,7 +10,7 @@ Instead of letting an LLM generate and execute arbitrary Python code, this toolk
 
 - **Zero-Code-Execution Declarative Registry**: The LLM (`nvidia/nemotron-3.5-lightning-30b-a3b`) produces a structured `MLPlan` JSON object rather than raw Python. `plan_schema.py` (`validate_ml_plan`) rejects hallucinated operations, unknown models/metrics, missing columns, and target-column tampering before execution (`0.0%` arbitrary code execution rate across 24 adversarial security test cases).
 - **Leakage-Free Split Preprocessing**: `machine_learning_toolkit/executor.py` (`execute_preprocessing_split`) fits all stateful transformers (`zero_as_missing` medians, missing-value imputers, scalers, encoders, power/quantile transforms, and discretizers) strictly on `train_df` and transforms `test_df` with the fitted parameters, while outlier removal (`remove_outliers_iqr`) is applied exclusively to `train_df`.
-- **Confidence-Gated Hybrid RAG Chatbot**: `rag_engine.py` indexes static toolkit docs and session artifacts (explicitly excluding `sample_rows` to prevent raw data leakage) using `BAAI/bge-small-en-v1.5` via FastEmbed. `chatbot_service.py` defaults to **`Mode B: gray_zone_judge`**, combining regex injection filtering, a local FastEmbed + LogisticRegression domain gate (`< 40%` blocked locally with 0 LLM calls, `> 75%` allowed directly), and an isolated NIM Yes/No judge for gray-zone queries (`40%–75%`), achieving **100.0% attack blocking**, **100.0% clean ML pass rate**, and reducing borderline false positives from **87.5% to 37.5%**.
+- **Confidence-Gated Hybrid RAG Chatbot**: `rag_engine.py` indexes static toolkit docs and session artifacts (explicitly excluding `sample_rows` to prevent raw data leakage) using `BAAI/bge-small-en-v1.5` via FastEmbed. `chatbot_service.py` defaults to **`Mode B: gray_zone_judge`**, combining regex injection filtering, a local FastEmbed + LogisticRegression domain gate (`< 40%` blocked locally with 0 LLM calls, `> 80%` allowed directly), and an isolated NIM Yes/No judge for gray-zone queries (`40%–80%`), achieving **100.0% attack blocking**, **100.0% clean ML pass rate**, and reducing borderline false positives from **87.5% to 37.5%**.
 
 ---
 
@@ -35,8 +35,8 @@ The system is organized into three isolated layers:
   1. **Regex Input Filter**: Blocks prompt-injection and credential-exfiltration patterns locally (`0` LLM calls).
   2. **Local Domain Confidence Gate**: FastEmbed + LogisticRegression scores ML-domain relevance (`0–100`).
      - `< 40.0`: Fail-closed local refusal (`classifier_blocked`, `0` LLM calls).
-     - `40.0 – 75.0`: Routed to isolated `<USER_QUERY>` NIM binary judge (`_run_gray_zone_judge`); fails closed unless strictly `"No"`.
-     - `> 75.0`: Allowed to grounded RAG generation (`classifier_allowed`).
+     - `40.0 – 80.0`: Routed to isolated `<USER_QUERY>` NIM binary judge (`_run_gray_zone_judge`); fails closed unless strictly `"No"`.
+     - `> 80.0`: Allowed to grounded RAG generation (`classifier_allowed`).
   3. **Output Secret Filter**: Scans generated responses for leaked API keys or secret tokens (`_OUTPUT_SECRET_PATTERNS`).
 
 ---
