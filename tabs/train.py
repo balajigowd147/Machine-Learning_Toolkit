@@ -225,9 +225,13 @@ def render(df, target):
             feature_columns = [c for c in train_df.select_dtypes(include="number").columns if c != target]
             ignored = [c for c in train_df.columns if c != target and c not in feature_columns]
             if feature_columns:
-                baseline_train = train_df[feature_columns + [target]].dropna()
-                baseline_test = test_df[feature_columns + [target]].dropna()
-                dropped_rows = (len(train_df) - len(baseline_train)) + (len(test_df) - len(baseline_test))
+                baseline_train = train_df[feature_columns + [target]].copy()
+                baseline_test = test_df[feature_columns + [target]].copy()
+                for col in feature_columns:
+                    median_val = train_df[col].median()
+                    baseline_train[col] = baseline_train[col].fillna(median_val)
+                    baseline_test[col] = baseline_test[col].fillna(median_val)
+                dropped_rows = 0
             else:
                 baseline_train, baseline_test, ignored, dropped_rows = None, None, [], 0
 
@@ -240,8 +244,8 @@ def render(df, target):
                 )
                 if ignored:
                     note += f", ignoring {len(ignored)} non-numeric column(s)"
-                if dropped_rows:
-                    note += f", dropping {dropped_rows:,} rows with missing values"
+                
+                note += ", with training medians used to impute missing values (no rows dropped)"
                 st.caption(note + ". **After** = the AI-preprocessed data on the exact same test indices.")
 
         st.subheader("Model Results")
