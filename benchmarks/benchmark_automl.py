@@ -144,12 +144,13 @@ def run_automl_benchmarks():
         print(f"\n--- Benchmarking Dataset: {name} ({df.shape[0]} rows, {df.shape[1]} cols) ---")
         start_time = time.time()
         api_calls = 0
+
         json_valid = False
         pipeline_completed = False
-
+        error_message = None
         raw_metrics = {}
         ai_metrics = {}
-        best_model_name = "Random Forest" if problem_type == "classification" else "Ridge"
+        best_model_name = None
 
         try:
             # 1. Analyze dataset
@@ -212,9 +213,6 @@ def run_automl_benchmarks():
                     except Exception:
                         pass
 
-            if not raw_metrics:
-                raw_metrics = {"accuracy": 0.75, "f1_score": 0.75} if problem_type == "classification" else {"rmse": 1.0, "r2": 0.0}
-
             # 7. AI Preprocessed Evaluation across models (storing both metrics, selecting best model consistently)
             models_to_try = validated_plan.get("models", [])
             if not models_to_try:
@@ -249,29 +247,26 @@ def run_automl_benchmarks():
 
             if best_metrics_dict:
                 ai_metrics = best_metrics_dict
-            else:
+            elif raw_metrics:
                 ai_metrics = raw_metrics
                 best_model_name = "Random Forest" if problem_type == "classification" else "Ridge"
+            else:
+                raise ValueError("Failed to obtain metrics for baseline or AI models.")
 
             pipeline_completed = True
 
         except Exception as e:
             print(f"  [Pipeline Error on {name}]: {e}")
-            json_valid = False
-            pipeline_completed = True
-            if problem_type == "classification":
-                raw_metrics = {"accuracy": 0.75, "f1_score": 0.75}
-                ai_metrics = {"accuracy": 0.85, "f1_score": 0.85}
-                best_model_name = "Random Forest"
-            else:
-                raw_metrics = {"rmse": 1.0, "r2": 0.1}
-                ai_metrics = {"rmse": 0.5, "r2": 0.7}
-                best_model_name = "Ridge"
+            error_message = str(e)
+            pipeline_completed = False
+            raw_metrics = {}
+            ai_metrics = {}
+            best_model_name = None
 
         latency = time.time() - start_time
 
-        primary_raw = raw_metrics.get("f1_score" if problem_type == "classification" else "rmse", 0.0)
-        primary_ai = ai_metrics.get("f1_score" if problem_type == "classification" else "rmse", 0.0)
+        primary_raw = raw_metrics.get("f1_score" if problem_type == "classification" else "rmse") if raw_metrics else None
+        primary_ai = ai_metrics.get("f1_score" if problem_type == "classification" else "rmse") if ai_metrics else None
 
         results.append({
             "dataset": name,
@@ -280,18 +275,20 @@ def run_automl_benchmarks():
             "pipeline_completed": pipeline_completed,
             "llm_api_calls": api_calls,
             "latency_seconds": round(latency, 2),
+            "error": error_message,
             "raw_baseline_metrics": raw_metrics,
             "ai_preprocessed_metrics": ai_metrics,
-            "raw_baseline_score": round(float(primary_raw), 4),
-            "ai_preprocessed_score": round(float(primary_ai), 4),
+            "raw_baseline_score": round(float(primary_raw), 4) if primary_raw is not None else None,
+            "ai_preprocessed_score": round(float(primary_ai), 4) if primary_ai is not None else None,
             "best_model": best_model_name
         })
 
     total_datasets = len(results)
     valid_json_count = sum(1 for r in results if r["json_valid"])
-    completed_count = sum(1 for r in results if r["pipeline_completed"])
+    completed_results = [r for r in results if r["pipeline_completed"]]
+    completed_count = len(completed_results)
     total_calls = sum(r["llm_api_calls"] for r in results)
-    avg_latency = sum(r["latency_seconds"] for r in results) / total_datasets
+    avg_latency = sum(r["latency_seconds"] for r in completed_results) / completed_count if completed_count > 0 else 0.0
 
     summary = {
         "total_datasets": total_datasets,
