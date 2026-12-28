@@ -3,7 +3,7 @@
   "json_validity_rate": "100.0%",
   "pipeline_completion_rate": "100.0%",
   "total_llm_api_calls": 10,
-  "average_latency_seconds": 8.51,
+  "average_latency_seconds": 13.38,
   "results": [
     {
       "dataset": "Breast Cancer (Binary)",
@@ -11,18 +11,19 @@
       "json_valid": true,
       "pipeline_completed": true,
       "llm_api_calls": 1,
-      "latency_seconds": 10.8,
+      "latency_seconds": 15.72,
+      "error": null,
       "raw_baseline_metrics": {
-        "accuracy": 0.9587628865979382,
-        "f1_score": 0.9587628865979382
+        "accuracy": 0.956140350877193,
+        "f1_score": 0.9560273762928302
       },
       "ai_preprocessed_metrics": {
-        "accuracy": 0.9649122807017544,
-        "f1_score": 0.9647247085304307
+        "accuracy": 0.956140350877193,
+        "f1_score": 0.9560273762928302
       },
-      "raw_baseline_score": 0.9588,
-      "ai_preprocessed_score": 0.9647,
-      "best_model": "Logistic Regression"
+      "raw_baseline_score": 0.956,
+      "ai_preprocessed_score": 0.956,
+      "best_model": "Random Forest"
     },
     {
       "dataset": "Iris (Multiclass)",
@@ -30,18 +31,19 @@
       "json_valid": true,
       "pipeline_completed": true,
       "llm_api_calls": 1,
-      "latency_seconds": 6.78,
+      "latency_seconds": 9.92,
+      "error": null,
       "raw_baseline_metrics": {
-        "accuracy": 0.9285714285714286,
-        "f1_score": 0.9285714285714286
+        "accuracy": 0.9,
+        "f1_score": 0.8997493734335839
       },
       "ai_preprocessed_metrics": {
-        "accuracy": 0.9666666666666667,
-        "f1_score": 0.9665831244778613
+        "accuracy": 0.9333333333333333,
+        "f1_score": 0.9333333333333333
       },
-      "raw_baseline_score": 0.9286,
-      "ai_preprocessed_score": 0.9666,
-      "best_model": "Logistic Regression"
+      "raw_baseline_score": 0.8997,
+      "ai_preprocessed_score": 0.9333,
+      "best_model": "Random Forest"
     },
     {
       "dataset": "Wine (Multiclass)",
@@ -49,7 +51,8 @@
       "json_valid": true,
       "pipeline_completed": true,
       "llm_api_calls": 1,
-      "latency_seconds": 9.92,
+      "latency_seconds": 16.77,
+      "error": null,
       "raw_baseline_metrics": {
         "accuracy": 1.0,
         "f1_score": 1.0
@@ -68,18 +71,19 @@
       "json_valid": true,
       "pipeline_completed": true,
       "llm_api_calls": 1,
-      "latency_seconds": 8.2,
+      "latency_seconds": 9.36,
+      "error": null,
       "raw_baseline_metrics": {
-        "rmse": 54.47236246466254,
-        "r2": 0.30992905475963717
+        "rmse": 53.727312429269006,
+        "r2": 0.455163944354653
       },
       "ai_preprocessed_metrics": {
-        "rmse": 51.30655205984576,
-        "r2": 0.5031546076409226
+        "rmse": 53.664315526020125,
+        "r2": 0.45644086889686397
       },
-      "raw_baseline_score": 54.4724,
-      "ai_preprocessed_score": 51.3066,
-      "best_model": "Extra Trees"
+      "raw_baseline_score": 53.7273,
+      "ai_preprocessed_score": 53.6643,
+      "best_model": "Linear Regression"
     },
     {
       "dataset": "California Housing (Regression)",
@@ -87,18 +91,19 @@
       "json_valid": true,
       "pipeline_completed": true,
       "llm_api_calls": 1,
-      "latency_seconds": 8.47,
+      "latency_seconds": 21.72,
+      "error": null,
       "raw_baseline_metrics": {
-        "rmse": 0.7154405486489442,
-        "r2": 0.6634204216197653
+        "rmse": 0.6764168691727781,
+        "r2": 0.6991364882663744
       },
       "ai_preprocessed_metrics": {
-        "rmse": 0.6844794399650531,
-        "r2": 0.6919214400512921
+        "rmse": 0.6774049493454415,
+        "r2": 0.698256869767794
       },
-      "raw_baseline_score": 0.7154,
-      "ai_preprocessed_score": 0.6845,
-      "best_model": "Random Forest"
+      "raw_baseline_score": 0.6764,
+      "ai_preprocessed_score": 0.6774,
+      "best_model": "HistGradientBoosting"
     },
     {
       "dataset": "Synthetic Binary (Classification)",
@@ -106,18 +111,19 @@
       "json_valid": true,
       "pipeline_completed": true,
       "llm_api_calls": 1,
-      "latency_seconds": 7.59,
+      "latency_seconds": 14.21,
+      "error": null,
       "raw_baseline_metrics": {
-        "accuracy": 0.9481481481481482,
-        "f1_score": 0.9480968350834754
+        "accuracy": 0.9375,
+        "f1_score": 0.9374119856047567
       },
       "ai_preprocessed_metrics": {
-        "accuracy": 0.9375,
-        "f1_score": 0.9374902328488826
+        "accuracy": 0.94375,
+        "f1_score": 0.9436950146627566
       },
-      "raw_baseline_score": 0.9481,
-      "ai_preprocessed_score": 0.9375,
-      "best_model": "Gradient Boosting"
+      "raw_baseline_score": 0.9374,
+      "ai_preprocessed_score": 0.9437,
+      "best_model": "Random Forest"
     },
     {
       "dataset": "Synthetic Multiclass (Classification)",
@@ -125,18 +131,19 @@
       "json_valid": true,
       "pipeline_completed": true,
       "llm_api_calls": 1,
-      "latency_seconds": 7.45,
+      "latency_seconds": 16.56,
+      "error": null,
       "raw_baseline_metrics": {
-        "accuracy": 0.80625,
-        "f1_score": 0.8065960708654882
+        "accuracy": 0.7875,
+        "f1_score": 0.7873478701825558
       },
       "ai_preprocessed_metrics": {
-        "accuracy": 0.80625,
-        "f1_score": 0.8065960708654882
+        "accuracy": 0.7875,
+        "f1_score": 0.7869981439177612
       },
-      "raw_baseline_score": 0.8066,
-      "ai_preprocessed_score": 0.8066,
-      "best_model": "Random Forest"
+      "raw_baseline_score": 0.7873,
+      "ai_preprocessed_score": 0.787,
+      "best_model": "Extra Trees"
     },
     {
       "dataset": "Synthetic Regression",
@@ -144,18 +151,19 @@
       "json_valid": true,
       "pipeline_completed": true,
       "llm_api_calls": 1,
-      "latency_seconds": 9.11,
+      "latency_seconds": 9.34,
+      "error": null,
       "raw_baseline_metrics": {
-        "rmse": 27.077091156507638,
-        "r2": 0.9551457997349739
+        "rmse": 27.080685187009458,
+        "r2": 0.9551338916565364
       },
       "ai_preprocessed_metrics": {
-        "rmse": 27.077091156507638,
-        "r2": 0.9551457997349739
+        "rmse": 27.08068518700945,
+        "r2": 0.9551338916565364
       },
-      "raw_baseline_score": 27.0771,
-      "ai_preprocessed_score": 27.0771,
-      "best_model": "Ridge"
+      "raw_baseline_score": 27.0807,
+      "ai_preprocessed_score": 27.0807,
+      "best_model": "Linear Regression"
     },
     {
       "dataset": "Titanic-style (Classification)",
@@ -163,16 +171,17 @@
       "json_valid": true,
       "pipeline_completed": true,
       "llm_api_calls": 1,
-      "latency_seconds": 8.78,
+      "latency_seconds": 8.84,
+      "error": null,
       "raw_baseline_metrics": {
-        "accuracy": 0.6717557251908397,
-        "f1_score": 0.6739131242706468
+        "accuracy": 0.683206106870229,
+        "f1_score": 0.6719244577902903
       },
       "ai_preprocessed_metrics": {
         "accuracy": 0.8396946564885496,
         "f1_score": 0.8354488431268123
       },
-      "raw_baseline_score": 0.6739,
+      "raw_baseline_score": 0.6719,
       "ai_preprocessed_score": 0.8354,
       "best_model": "Gradient Boosting"
     },
@@ -182,17 +191,18 @@
       "json_valid": true,
       "pipeline_completed": true,
       "llm_api_calls": 1,
-      "latency_seconds": 7.96,
+      "latency_seconds": 11.35,
+      "error": null,
       "raw_baseline_metrics": {
-        "rmse": 0.24671931504141692,
-        "r2": 0.9999969601395116
+        "rmse": 69.87522395051886,
+        "r2": 0.755864227862928
       },
       "ai_preprocessed_metrics": {
-        "rmse": 69.87561281398546,
-        "r2": 0.7558615105694019
+        "rmse": 69.87535191875993,
+        "r2": 0.7558633336502962
       },
-      "raw_baseline_score": 0.2467,
-      "ai_preprocessed_score": 69.8756,
+      "raw_baseline_score": 69.8752,
+      "ai_preprocessed_score": 69.8754,
       "best_model": "Linear Regression"
     }
   ]

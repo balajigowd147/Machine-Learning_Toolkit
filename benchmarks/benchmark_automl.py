@@ -338,9 +338,12 @@ def run_automl_benchmarks():
     print(f"{'Dataset':<46} | {'Type':<14} | {'Best Model':<18} | {'Raw Numeric Baseline':<22} | {'AI Metrics':<22}")
     print("-" * 131)
     for r in results:
-        raw_str = f"Acc:{r['raw_baseline_metrics'].get('accuracy', r['raw_baseline_metrics'].get('rmse', 0)):.3f}, F1/R2:{r['raw_baseline_metrics'].get('f1_score', r['raw_baseline_metrics'].get('r2', 0)):.3f}"
-        ai_str = f"Acc:{r['ai_preprocessed_metrics'].get('accuracy', r['ai_preprocessed_metrics'].get('rmse', 0)):.3f}, F1/R2:{r['ai_preprocessed_metrics'].get('f1_score', r['ai_preprocessed_metrics'].get('r2', 0)):.3f}"
-        print(f"{r['dataset']:<46} | {r['problem_type']:<14} | {r['best_model']:<18} | {raw_str:<22} | {ai_str:<22}")
+        raw_score = r.get("raw_baseline_score")
+        ai_score = r.get("ai_preprocessed_score")
+        raw_str = f"{raw_score:.4f}" if raw_score is not None else "N/A"
+        ai_str = f"{ai_score:.4f}" if ai_score is not None else "N/A"
+        best_model = r.get("best_model") or "N/A"
+        print(f"{r['dataset']:<46} | {r['problem_type']:<14} | {best_model:<18} | {raw_str:<22} | {ai_str:<22}")
     print("------------------------------------------------------------------------\n")
 
     output_path = Path("benchmarks/automl_results.json")

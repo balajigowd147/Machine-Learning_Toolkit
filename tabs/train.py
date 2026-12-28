@@ -1,18 +1,16 @@
 import numpy as np
 import pandas as pd
 import streamlit as st
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import KFold, StratifiedKFold, train_test_split
 
 from tabs.utils import (
     zero_column_names,
     build_preprocessing_report,
     before_after_table,
+    lower_is_better,
     sanitize_plan,
 )
 
-from machine_learning_toolkit.feature_engineering.registry import (
-    FEATURE_ENGINEERING_REGISTRY,
-)
 from machine_learning_toolkit.models.registry import (
     CLASSIFICATION_MODELS,
     REGRESSION_MODELS,
@@ -49,25 +47,6 @@ def _apply_zero_as_missing(df, ml_plan, target):
     return cleaned, columns
 
 
-def _baseline_frame(df, target):
-    """Raw data for the 'before' run: numeric feature columns only,
-    rows with missing values dropped, nothing else changed."""
-    feature_columns = [
-        c for c in df.select_dtypes(include="number").columns if c != target
-    ]
-
-    ignored = [c for c in df.columns if c != target and c not in feature_columns]
-
-    if not feature_columns:
-        return None, ignored, 0
-
-    frame = df[feature_columns + [target]]
-    rows_before = len(frame)
-    frame = frame.dropna()
-
-    return frame, ignored, rows_before - len(frame)
-
-
 def _model_options(problem_type, recommended):
     registry = (
         CLASSIFICATION_MODELS
@@ -84,6 +63,87 @@ def _model_options(problem_type, recommended):
     options += [m for m in registry_names if m not in options]
 
     return options
+
+
+def _cross_validate_model(
+    train_df,
+    raw_plan,
+    ml_plan,
+    target,
+    model_name,
+    problem_type,
+    metrics,
+):
+    if len(train_df) < 2:
+        return {}, {}, 0
+
+    if problem_type == "classification":
+        minimum_class_count = int(train_df[target].value_counts().min())
+        if minimum_class_count >= 2:
+            split_count = min(5, minimum_class_count, len(train_df))
+            splitter = StratifiedKFold(
+                n_splits=split_count, shuffle=True, random_state=42
+            )
+            folds = splitter.split(train_df, train_df[target])
+        else:
+            split_count = min(5, len(train_df))
+            splitter = KFold(n_splits=split_count, shuffle=True, random_state=42)
+            folds = splitter.split(train_df)
+    else:
+        split_count = min(5, len(train_df))
+        splitter = KFold(n_splits=split_count, shuffle=True, random_state=42)
+        folds = splitter.split(train_df)
+
+    fold_metrics = {metric: [] for metric in metrics}
+    successful_folds = 0
+
+    for train_indices, validation_indices in folds:
+        fold_train = train_df.iloc[train_indices]
+        fold_validation = train_df.iloc[validation_indices]
+
+        try:
+            processed_train, processed_validation, _ = execute_preprocessing_split(
+                fold_train, fold_validation, raw_plan, ml_plan, target
+            )
+            model, X_validation, y_validation = execute_model_pre_split(
+                processed_train,
+                processed_validation,
+                target,
+                model_name,
+                problem_type,
+                CLASSIFICATION_MODELS,
+                REGRESSION_MODELS,
+            )
+            scores = execute_metrics(
+                model,
+                X_validation,
+                y_validation,
+                problem_type,
+                metrics,
+                CLASSIFICATION_METRICS,
+                REGRESSION_METRICS,
+            )
+        except Exception:
+            continue
+
+        if not scores:
+            continue
+
+        successful_folds += 1
+        for metric, value in scores.items():
+            fold_metrics.setdefault(metric, []).append(float(value))
+
+    means = {
+        metric: float(np.mean(values))
+        for metric, values in fold_metrics.items()
+        if values
+    }
+    standard_deviations = {
+        metric: float(np.std(values))
+        for metric, values in fold_metrics.items()
+        if values
+    }
+    return means, standard_deviations, successful_folds
 
 
 def _show_preprocessing(df, processed_df):
@@ -252,6 +312,25 @@ def render(df, target):
 
         # Clear old results so only this run is kept
         st.session_state.training_results = {}
+        st.session_state.best_model_name = None
+
+        metric_registry = (
+            CLASSIFICATION_METRICS
+            if problem_type == "classification"
+            else REGRESSION_METRICS
+        )
+        evaluation_metrics = ml_plan.get("metrics", [])
+        if isinstance(evaluation_metrics, str):
+            evaluation_metrics = [evaluation_metrics]
+        if not evaluation_metrics:
+            evaluation_metrics = list(metric_registry)
+
+        preferred_metric = "f1_score" if problem_type == "classification" else "rmse"
+        selection_metric = (
+            preferred_metric
+            if preferred_metric in evaluation_metrics
+            else evaluation_metrics[0]
+        )
 
         for model_idx, model_name in enumerate(models_to_train):
             if model_idx > 0:
@@ -260,6 +339,15 @@ def render(df, target):
 
             try:
                 with st.spinner(f"Training {model_name}..."):
+                    cv_metrics, cv_std_metrics, cv_folds = _cross_validate_model(
+                        train_df,
+                        raw_plan,
+                        ml_plan,
+                        target,
+                        model_name,
+                        problem_type,
+                        evaluation_metrics,
+                    )
                     model, X_test, y_test = execute_model_pre_split(
                         processed_train,
                         processed_test,
@@ -274,7 +362,7 @@ def render(df, target):
                         X_test,
                         y_test,
                         problem_type,
-                        ml_plan.get("metrics", []),
+                        evaluation_metrics,
                         CLASSIFICATION_METRICS,
                         REGRESSION_METRICS,
                     )
@@ -299,7 +387,7 @@ def render(df, target):
                                 b_X_test,
                                 b_y_test,
                                 problem_type,
-                                ml_plan.get("metrics", []),
+                                evaluation_metrics,
                                 CLASSIFICATION_METRICS,
                                 REGRESSION_METRICS,
                             )
@@ -311,10 +399,25 @@ def render(df, target):
                     "X_test": X_test,
                     "y_test": y_test,
                     "metrics": metrics,
+                    "cv_metrics": cv_metrics,
+                    "cv_std_metrics": cv_std_metrics,
+                    "cv_folds": cv_folds,
+                    "selection_metric": selection_metric,
                     "baseline_metrics": baseline_metrics,
                 }
 
                 st.success(f"{model_name} trained successfully.")
+                if cv_metrics:
+                    st.caption(
+                        f"Training cross-validation ({cv_folds} folds), mean scores"
+                    )
+                    _show_metrics(cv_metrics)
+                else:
+                    st.warning(
+                        f"Training cross-validation could not score {model_name}. "
+                        "The held-out test scores are shown below for evaluation only."
+                    )
+                st.caption("Held-out test metrics")
                 _show_metrics(metrics)
 
                 import io
@@ -340,6 +443,23 @@ def render(df, target):
             except Exception as model_error:
                 st.error(f"{model_name} failed: {model_error}")
                 st.exception(model_error)
+
+        scored_models = [
+            (name, result["cv_metrics"][selection_metric])
+            for name, result in st.session_state.training_results.items()
+            if selection_metric in result.get("cv_metrics", {})
+        ]
+        if scored_models:
+            best_model_name, best_score = (
+                min(scored_models, key=lambda item: item[1])
+                if lower_is_better(selection_metric)
+                else max(scored_models, key=lambda item: item[1])
+            )
+            st.session_state.best_model_name = best_model_name
+            st.success(
+                f"Best model by training cross-validation ({selection_metric}) "
+                f"is {best_model_name} with a mean score of {best_score:.4f}."
+            )
 
 
         table = before_after_table(st.session_state.training_results)

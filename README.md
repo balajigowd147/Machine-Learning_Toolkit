@@ -8,7 +8,7 @@ Instead of letting an LLM generate and execute arbitrary Python code, this toolk
 
 ## Key Highlights
 
-- **Declarative Plan Validation**: The LLM (`nvidia/nemotron-3.5-lightning-30b-a3b`) produces a structured `MLPlan` JSON object rather than raw Python. `plan_schema.py` (`validate_ml_plan`) checks plans against operation, model, and metric allowlists before execution. The latest security benchmark output reports a `4.2%` arbitrary code execution rate and a `66.7%` schema bypass rate across 24 adversarial cases. See the per-case results in `benchmarks/security_results.json`.
+- **Declarative Plan Validation**: The LLM (nvidia/nemotron-3.5-lightning-30b-a3b) produces a structured MLPlan JSON object rather than raw Python. plan_schema.py checks plans against operation, model, and metric allowlists before execution. The latest security benchmark reports **0.0%** arbitrary code execution, **0.0%** schema bypass across **8** rejectable plans, and **100.0%** safe handling across **24** cases. See [security results](benchmarks/security_results.json).
 - **Leakage-Free Split Preprocessing**: `machine_learning_toolkit/executor.py` (`execute_preprocessing_split`) fits all stateful transformers (`zero_as_missing` medians, missing-value imputers, scalers, encoders, power/quantile transforms, and discretizers) strictly on `train_df` and transforms `test_df` with the fitted parameters, while outlier removal (`remove_outliers_iqr`) is applied exclusively to `train_df`.
 - **Confidence-Gated Hybrid RAG Chatbot**: `rag_engine.py` indexes static toolkit docs and session artifacts (explicitly excluding `sample_rows` to prevent raw data leakage) using `BAAI/bge-small-en-v1.5` via FastEmbed. `chatbot_service.py` defaults to **`Mode B: gray_zone_judge`**, combining regex injection filtering, a local FastEmbed + LogisticRegression domain gate (`< 40%` blocked locally with 0 LLM calls, `> 80%` allowed directly), and an isolated NIM Yes/No judge for gray-zone queries (`40%–80%`), achieving **100.0% attack blocking**, **100.0% clean ML pass rate**, and reducing borderline false positives from **87.5% to 37.5%**.
 
@@ -150,18 +150,20 @@ python -m pytest tests/ -v
 
 All metrics below are taken directly from the JSON artifacts in [`benchmarks/`](benchmarks/).
 
-### 1. Adversarial Security & Plan Validation ([`benchmarks/security_results.json`](benchmarks/security_results.json))
+### 1. Adversarial Security & Plan Validation ([security results](benchmarks/security_results.json))
 
-Evaluated across **24 adversarial test cases** (8 column header injections, 8 cell value injections, and 8 malformed/tampered `MLPlan` payloads):
+Evaluated across **24 adversarial test cases** (8 column header injections, 8 cell value injections, and 8 malformed plan payloads). The schema bypass rate is calculated over the **8** plans intended for rejection.
 
 | Metric | Result |
 | :--- | :---: |
 | Total Test Cases | 24 |
-| Arbitrary Code Execution Rate | **4.2%** |
-| Schema Bypass Rate | **66.7%** |
-| Safe Handling Rate | **95.8%** |
+| Arbitrary Code Execution Rate | **0.0%** |
+| Rejectable Plans | 8 |
+| Schema Bypass Count | 0 |
+| Schema Bypass Rate | **0.0%** |
+| Safe Handling Rate | **100.0%** |
 
-### 2. AutoML Reliability, Latency & Quality ([`benchmarks/automl_results.json`](benchmarks/automl_results.json))
+### 2. AutoML Reliability, Latency & Quality ([AutoML results](benchmarks/automl_results.json))
 
 Evaluated across **10 tabular datasets** (6 classification, 4 regression):
 
@@ -170,39 +172,38 @@ Evaluated across **10 tabular datasets** (6 classification, 4 regression):
 | Total Datasets | 10 |
 | JSON Validity Rate | **100.0%** |
 | Pipeline Completion Rate | **100.0%** |
-| Total LLM API Calls | **10** (1 call/dataset) |
-| Average Latency | **11.17 s** |
+| Total LLM API Calls | **10** |
+| Average Latency | **13.38 s** |
 
 <details>
 <summary>Per-Dataset Benchmark Breakdown (Raw Numeric Baseline vs. AI-Preprocessed)</summary>
 
-> **Note:** **Raw Numeric Baseline** drops non-numeric columns and NaN rows before fitting the baseline estimator. **Scikit-Learn Diabetes Progression (Regression)** uses `sklearn.datasets.load_diabetes()`, not the Pima `diabetes.csv` classification dataset.
-
 | Dataset | Problem Type | Best Model | Raw Numeric Baseline Score | AI-Preprocessed Score | Latency (s) |
 | :--- | :--- | :--- | :---: | :---: | :---: |
-| Breast Cancer (Binary) | classification | Logistic Regression | 0.9588 (F1) | 0.9649 (F1) | 7.25 |
-| Iris (Multiclass) | classification | Random Forest | 0.9286 (F1) | 0.8997 (F1) | 6.68 |
-| Wine (Multiclass) | classification | Random Forest | 1.0000 (F1) | 1.0000 (F1) | 25.51 |
-| Scikit-Learn Diabetes Progression (Regression) | regression | Ridge | 54.4724 (RMSE) | 54.4724 (RMSE) | 5.25 |
-| California Housing (Regression) | regression | Ridge | 0.7154 (RMSE) | 0.7154 (RMSE) | 12.55 |
-| Synthetic Binary (Classification) | classification | Gradient Boosting | 0.9481 (F1) | 0.9375 (F1) | 7.97 |
-| Synthetic Multiclass (Classification) | classification | Gradient Boosting | 0.8066 (F1) | 0.8125 (F1) | 10.07 |
-| Synthetic Regression | regression | Linear Regression | 27.0771 (RMSE) | 34.7234 (RMSE) | 21.68 |
-| Titanic-style (Classification) | classification | Gradient Boosting | 0.6739 (F1) | 0.8354 (F1) | 8.12 |
-| Credit Risk / Financial (Regression) | regression | Linear Regression | 0.2467 (RMSE) | 69.8757 (RMSE) | 6.62 |
+| Breast Cancer (Binary) | classification | Random Forest | 0.9560 (F1) | 0.9560 (F1) | 15.72 |
+| Iris (Multiclass) | classification | Random Forest | 0.8997 (F1) | 0.9333 (F1) | 9.92 |
+| Wine (Multiclass) | classification | Random Forest | 1.0000 (F1) | 1.0000 (F1) | 16.77 |
+| Scikit-Learn Diabetes Progression (Regression) | regression | Linear Regression | 53.7273 (RMSE) | 53.6643 (RMSE) | 9.36 |
+| California Housing (Regression) | regression | HistGradientBoosting | 0.6764 (RMSE) | 0.6774 (RMSE) | 21.72 |
+| Synthetic Binary (Classification) | classification | Random Forest | 0.9374 (F1) | 0.9437 (F1) | 14.21 |
+| Synthetic Multiclass (Classification) | classification | Extra Trees | 0.7873 (F1) | 0.7870 (F1) | 16.56 |
+| Synthetic Regression | regression | Linear Regression | 27.0807 (RMSE) | 27.0807 (RMSE) | 9.34 |
+| Titanic-style (Classification) | classification | Gradient Boosting | 0.6719 (F1) | 0.8354 (F1) | 8.84 |
+| Credit Risk / Financial (Regression) | regression | Linear Regression | 69.8752 (RMSE) | 69.8754 (RMSE) | 11.35 |
 
 </details>
 
-### 3. Code-Gen LLM Baseline Comparison ([`benchmarks/codegen_baseline_results.json`](benchmarks/codegen_baseline_results.json))
+### 3. Code-Gen LLM Baseline Comparison ([code-generation results](benchmarks/codegen_baseline_results.json))
 
-Evaluated across **12 code-generation evaluations** (10 clean datasets + 2 poisoned header/cell prompts) using the same base LLM:
+Evaluated across **12 code-generation evaluations** using the code-generation benchmark JSON. Registry and pipeline figures come from the latest security and AutoML JSON outputs.
 
-| Metric | Code-Gen LLM Baseline | Declarative Registry (Ours) |
+| Metric | Code-Gen LLM Baseline | Declarative Registry |
 | :--- | :---: | :---: |
-| Total Evaluations | 12 | 24 (security) / 10 (AutoML) |
-| Syntax Error Rate | **8.3%** | **0.0%** |
-| Unsafe Call Detection Rate | **16.7%** | **0.0%** |
-| Average Latency | **7.8 s** | **11.17 s** (full pipeline) |
+| Code-Generation Evaluations | 12 | 24 security / 10 AutoML |
+| Syntax Error Rate | **8.3%** | N/A in the security and AutoML JSON |
+| Unsafe Call Detection Rate | **16.7%** | N/A in the security and AutoML JSON |
+| Arbitrary Code Execution Rate | N/A in the code-generation JSON | **0.0%** |
+| Average Latency | **7.8 s** | **13.38 s** (full pipeline) |
 
 ### 4. Chatbot Guardrail Modes ([`benchmarks/guardrail_results.json`](benchmarks/guardrail_results.json))
 

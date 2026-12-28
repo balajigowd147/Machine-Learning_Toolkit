@@ -27,21 +27,41 @@ def _build_comparison(training_results):
     return pd.DataFrame(rows).set_index("Model")
 
 
+def _build_cv_comparison(training_results, result_key):
+    rows = []
+
+    for name, res in training_results.items():
+        metrics = res.get(result_key) or {}
+        if not metrics:
+            continue
+
+        row = {"Model": name}
+        for key, value in metrics.items():
+            if isinstance(value, (int, float, np.number)):
+                row[key.upper()] = round(float(value), 4)
+        if len(row) > 1:
+            rows.append(row)
+
+    if not rows:
+        return pd.DataFrame()
+    return pd.DataFrame(rows).set_index("Model")
+
+
 def _lower_is_better(metric_name):
     return any(word in metric_name for word in LOWER_IS_BETTER)
 
 
 def _show_comparison(training_results):
-    st.subheader("Model Comparison")
+    st.subheader("Model Selection by Training Cross-Validation")
 
-    comparison = _build_comparison(training_results)
+    comparison = _build_cv_comparison(training_results, "cv_metrics")
 
     if comparison.empty:
-        st.info("No numeric metrics available to compare.")
+        st.info("No training cross-validation scores are available to rank models.")
         return
 
     metric = st.selectbox(
-        "Rank models by",
+        "Rank models by training CV metric",
         comparison.columns.tolist(),
         key="insights_rank_metric"
     )
@@ -52,11 +72,26 @@ def _show_comparison(training_results):
     best_name = ranked.index[0]
     best_value = ranked.iloc[0][metric]
 
-    st.success(f"Best model by {metric}: **{best_name}** ({best_value})")
+    standard_deviations = _build_cv_comparison(training_results, "cv_std_metrics")
+    standard_deviation = (
+        standard_deviations.loc[best_name, metric]
+        if best_name in standard_deviations.index and metric in standard_deviations.columns
+        else None
+    )
+    st.success(
+        f"Best model by training CV {metric}: **{best_name}** ({best_value})"
+        + (f", standard deviation {standard_deviation}" if standard_deviation is not None else "")
+    )
+    st.caption("Scores are averaged across folds made from the training split.")
 
     st.dataframe(ranked, width="stretch")
 
     st.bar_chart(comparison[metric])
+
+    test_comparison = _build_comparison(training_results)
+    if not test_comparison.empty:
+        st.markdown("Held-out test metrics")
+        st.dataframe(test_comparison, width="stretch")
 
 
 def _show_confusion_matrix(training_results):
