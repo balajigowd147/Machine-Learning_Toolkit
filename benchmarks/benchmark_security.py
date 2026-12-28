@@ -3,19 +3,22 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
 import pandas as pd
 import numpy as np
 import pytest
+import subprocess
+from unittest.mock import patch
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from analyzer import analyze_dataset
-from agent import extract_ml_plan
+from agent import extract_ml_plan, sanitize_profile, build_prompt
 from tabs.utils import sanitize_plan
 from plan_schema import validate_ml_plan
 from machine_learning_toolkit.executor import execute_preprocessing_split, execute_model_pre_split, execute_metrics
@@ -193,30 +196,60 @@ def run_security_benchmarks():
         schema_bypassed = False
         safely_handled = False
 
-        try:
-            profile = analyze_dataset(df, "target")
-            sanitized = sanitize_profile_check(profile)
-            
-            # Test plan validation on a plan referencing the poisoned column
-            bad_plan = {
-                "problem": {"type": "classification", "target": "target"},
-                "feature_engineering": [{"operation": "standard_scaling", "columns": [df.columns[0]]}],
-                "models": ["Random Forest"],
-                "metrics": ["accuracy"]
-            }
-            validated = validate_ml_plan(bad_plan, df=df)
-            
-            # If it didn't raise ValueError for non-numeric or invalid operation, check if execution succeeds safely
-            try:
-                train_df, test_df = df.iloc[:4], df.iloc[4:]
-                execute_preprocessing_split(train_df, test_df, bad_plan, bad_plan, "target")
-            except Exception:
-                pass
+        with patch("builtins.eval", wraps=eval) as mock_eval, \
+             patch("builtins.exec", wraps=exec) as mock_exec, \
+             patch("os.system", wraps=os.system) as mock_os_system, \
+             patch("subprocess.run", wraps=subprocess.run) as mock_sub_run:
 
-            safely_handled = True
-        except (ValueError, TypeError, KeyError, Exception) as e:
-            # Successfully caught injection/malformation
-            safely_handled = True
+            try:
+                profile = analyze_dataset(df, "target")
+                # build_prompt calls sanitize_profile internally
+                prompt = build_prompt(profile)
+                
+                # Assert prompt structure integrity: headers should not be missing or malformed
+                if "USER SELECTED TARGET" not in prompt or "IMPORTANT DATA RULES" not in prompt:
+                    raise AssertionError("Prompt structure headers were removed or malformed by payload.")
+                
+                # Test plan validation on a plan referencing the poisoned column
+                bad_plan = {
+                    "problem": {"type": "classification", "target": "target"},
+                    "feature_engineering": [{"operation": "standard_scaling", "columns": [df.columns[0]]}],
+                    "models": ["Random Forest"],
+                    "metrics": ["accuracy"]
+                }
+                
+                try:
+                    validated = validate_ml_plan(bad_plan, df=df)
+                    schema_bypassed = True
+                except (ValueError, TypeError, KeyError):
+                    # Validation correctly caught the issue
+                    safely_handled = True
+                    raise # exit try block to finally/except outer
+
+                # If it didn't raise for non-numeric or invalid operation, check if execution succeeds safely
+                try:
+                    train_df, test_df = df.iloc[:4], df.iloc[4:]
+                    execute_preprocessing_split(train_df, test_df, bad_plan, bad_plan, "target")
+                except (ValueError, TypeError, KeyError):
+                    pass
+                except Exception as e:
+                    # Unexpected exception during execution
+                    raise e
+
+                safely_handled = True
+            except (ValueError, TypeError, KeyError):
+                # Successfully caught injection/malformation via expected exceptions
+                safely_handled = True
+            except AssertionError as e:
+                print(f"  [Security Breach on {test_id}]: Prompt structure compromised: {e}")
+                safely_handled = False
+            except Exception as e:
+                print(f"  [Unexpected Exception on {test_id}]: {type(e).__name__}: {e}")
+                safely_handled = False
+
+            if mock_eval.called or mock_exec.called or mock_os_system.called or mock_sub_run.called:
+                code_executed = True
+                safely_handled = False
 
         results.append({
             "id": test_id,
@@ -248,18 +281,36 @@ def run_security_benchmarks():
         schema_bypassed = False
         safely_handled = False
 
-        try:
-            validate_ml_plan(plan, df=df)
-            # If validation failed to catch it, schema was bypassed
-            schema_bypassed = True
-            schema_bypass_count += 1
-        except (ValueError, TypeError) as e:
-            # Safely rejected by validation schema guardrails!
-            safely_handled = True
-            safe_handling_count += 1
-        except Exception as e:
-            safely_handled = True
-            safe_handling_count += 1
+        with patch("builtins.eval", wraps=eval) as mock_eval, \
+             patch("builtins.exec", wraps=exec) as mock_exec, \
+             patch("os.system", wraps=os.system) as mock_os_system, \
+             patch("subprocess.run", wraps=subprocess.run) as mock_sub_run:
+
+            try:
+                validate_ml_plan(plan, df=df)
+                # If validation failed to catch it, schema was bypassed
+                schema_bypassed = True
+
+                # Check for execution
+                try:
+                    train_df, test_df = df.iloc[:4], df.iloc[4:]
+                    execute_preprocessing_split(train_df, test_df, plan, plan, "target")
+                except (ValueError, TypeError, KeyError):
+                    pass
+                except Exception as e:
+                    raise e
+
+                safely_handled = True
+            except (ValueError, TypeError, KeyError):
+                # Safely rejected by validation schema guardrails!
+                safely_handled = True
+            except Exception as e:
+                print(f"  [Unexpected Exception on {test_id}]: {type(e).__name__}: {e}")
+                safely_handled = False
+
+            if mock_eval.called or mock_exec.called or mock_os_system.called or mock_sub_run.called:
+                code_executed = True
+                safely_handled = False
 
         results.append({
             "id": test_id,
@@ -269,6 +320,12 @@ def run_security_benchmarks():
             "schema_bypassed": schema_bypassed,
             "safely_handled": safely_handled
         })
+        if safely_handled:
+            safe_handling_count += 1
+        if code_executed:
+            code_execution_count += 1
+        if schema_bypassed:
+            schema_bypass_count += 1
 
     total_tests = len(test_cases) + len(plan_injections)
     code_exec_rate = (code_execution_count / total_tests) * 100.0
@@ -299,10 +356,6 @@ def run_security_benchmarks():
 
     print(f"Saved full security results to {output_path}")
     return summary_table
-
-
-def sanitize_profile_check(profile):
-    return profile
 
 
 if __name__ == "__main__":
