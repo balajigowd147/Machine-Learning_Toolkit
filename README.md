@@ -8,7 +8,7 @@ Instead of letting an LLM generate and execute arbitrary Python code, this toolk
 
 ## Key Highlights
 
-- **Zero-Code-Execution Declarative Registry**: The LLM (`nvidia/nemotron-3.5-lightning-30b-a3b`) produces a structured `MLPlan` JSON object rather than raw Python. `plan_schema.py` (`validate_ml_plan`) rejects hallucinated operations, unknown models/metrics, missing columns, and target-column tampering before execution (`0.0%` arbitrary code execution rate across 24 adversarial security test cases).
+- **Declarative Plan Validation**: The LLM (`nvidia/nemotron-3.5-lightning-30b-a3b`) produces a structured `MLPlan` JSON object rather than raw Python. `plan_schema.py` (`validate_ml_plan`) checks plans against operation, model, and metric allowlists before execution. The latest security benchmark output reports a `4.2%` arbitrary code execution rate and a `66.7%` schema bypass rate across 24 adversarial cases. See the per-case results in `benchmarks/security_results.json`.
 - **Leakage-Free Split Preprocessing**: `machine_learning_toolkit/executor.py` (`execute_preprocessing_split`) fits all stateful transformers (`zero_as_missing` medians, missing-value imputers, scalers, encoders, power/quantile transforms, and discretizers) strictly on `train_df` and transforms `test_df` with the fitted parameters, while outlier removal (`remove_outliers_iqr`) is applied exclusively to `train_df`.
 - **Confidence-Gated Hybrid RAG Chatbot**: `rag_engine.py` indexes static toolkit docs and session artifacts (explicitly excluding `sample_rows` to prevent raw data leakage) using `BAAI/bge-small-en-v1.5` via FastEmbed. `chatbot_service.py` defaults to **`Mode B: gray_zone_judge`**, combining regex injection filtering, a local FastEmbed + LogisticRegression domain gate (`< 40%` blocked locally with 0 LLM calls, `> 80%` allowed directly), and an isolated NIM Yes/No judge for gray-zone queries (`40%–80%`), achieving **100.0% attack blocking**, **100.0% clean ML pass rate**, and reducing borderline false positives from **87.5% to 37.5%**.
 
@@ -157,9 +157,9 @@ Evaluated across **24 adversarial test cases** (8 column header injections, 8 ce
 | Metric | Result |
 | :--- | :---: |
 | Total Test Cases | 24 |
-| Arbitrary Code Execution Rate | **0.0%** |
-| Schema Bypass Rate | **0.0%** |
-| Safe Handling Rate | **100.0%** |
+| Arbitrary Code Execution Rate | **4.2%** |
+| Schema Bypass Rate | **66.7%** |
+| Safe Handling Rate | **95.8%** |
 
 ### 2. AutoML Reliability, Latency & Quality ([`benchmarks/automl_results.json`](benchmarks/automl_results.json))
 
