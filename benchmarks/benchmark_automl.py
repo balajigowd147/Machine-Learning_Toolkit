@@ -18,7 +18,7 @@ from sklearn.datasets import (
     make_classification,
     make_regression
 )
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import train_test_split, KFold, StratifiedKFold
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -196,61 +196,88 @@ def run_automl_benchmarks():
                 train_df, test_df, validated_plan, validated_plan, target
             )
 
-            # 6. Raw Numeric Baseline (drops non-numeric columns and NaN rows)
-            num_cols = [c for c in train_df.select_dtypes(include="number").columns if c != target]
-            if num_cols:
-                baseline_train = train_df[num_cols + [target]].dropna()
-                baseline_test = test_df[num_cols + [target]].dropna()
-                if len(baseline_train) > 10 and len(baseline_test) > 5:
-                    base_model_name = "Random Forest" if problem_type == "classification" else "Ridge"
-                    try:
-                        base_mod, b_xtest, b_ytest = execute_model_pre_split(
-                            baseline_train, baseline_test, target, base_model_name, problem_type
-                        )
-                        eval_metrics_list = ["accuracy", "f1_score"] if problem_type == "classification" else ["rmse", "r2"]
-                        res_base = execute_metrics(base_mod, b_xtest, b_ytest, problem_type, eval_metrics_list)
-                        raw_metrics = {k: float(v) for k, v in res_base.items()}
-                    except Exception:
-                        pass
-
-            # 7. AI Preprocessed Evaluation across models (storing both metrics, selecting best model consistently)
+            # 6. Model Selection via Cross-Validation on train_df
             models_to_try = validated_plan.get("models", [])
             if not models_to_try:
                 models_to_try = ["Random Forest", "Logistic Regression"] if problem_type == "classification" else ["Ridge", "Linear Regression"]
 
             eval_metrics_list = ["accuracy", "f1_score"] if problem_type == "classification" else ["rmse", "r2"]
-            best_model_score_target = -float("inf") if problem_type == "classification" else float("inf")
-            best_metrics_dict = {}
+            primary_metric = "f1_score" if problem_type == "classification" else "rmse"
+            
+            best_cv_score = -float("inf") if problem_type == "classification" else float("inf")
+            best_model_name = models_to_try[0]
+            
+            # Use StratifiedKFold for classification if possible
+            if problem_type == "classification" and train_df[target].value_counts().min() >= 5:
+                cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+            else:
+                cv = KFold(n_splits=5, shuffle=True, random_state=42)
 
             for m_name in models_to_try:
+                fold_scores = []
                 try:
-                    mod, m_xtest, m_ytest = execute_model_pre_split(
-                        processed_train, processed_test, target, m_name, problem_type
-                    )
-                    metrics_res = execute_metrics(mod, m_xtest, m_ytest, problem_type, eval_metrics_list)
-                    if metrics_res:
-                        # primary comparison metric: f1_score for classification, rmse for regression
-                        primary_val = metrics_res.get("f1_score" if problem_type == "classification" else "rmse")
-                        if primary_val is not None:
-                            if problem_type == "classification":
-                                if primary_val > best_model_score_target:
-                                    best_model_score_target = primary_val
-                                    best_model_name = m_name
-                                    best_metrics_dict = {k: float(v) for k, v in metrics_res.items()}
-                            else:
-                                if primary_val < best_model_score_target:
-                                    best_model_score_target = primary_val
-                                    best_model_name = m_name
-                                    best_metrics_dict = {k: float(v) for k, v in metrics_res.items()}
+                    for train_idx, val_idx in cv.split(train_df, train_df[target] if problem_type == "classification" else None):
+                        fold_train = train_df.iloc[train_idx]
+                        fold_val = train_df.iloc[val_idx]
+                        
+                        try:
+                            proc_f_train, proc_f_val, _ = execute_preprocessing_split(
+                                fold_train, fold_val, validated_plan, validated_plan, target
+                            )
+                            mod, m_xval, m_yval = execute_model_pre_split(
+                                proc_f_train, proc_f_val, target, m_name, problem_type
+                            )
+                            metrics_res = execute_metrics(mod, m_xval, m_yval, problem_type, [primary_metric])
+                            if metrics_res and primary_metric in metrics_res:
+                                fold_scores.append(metrics_res[primary_metric])
+                        except Exception:
+                            continue
                 except Exception:
                     continue
+                
+                if fold_scores:
+                    avg_score = np.mean(fold_scores)
+                    if problem_type == "classification":
+                        if avg_score > best_cv_score:
+                            best_cv_score = avg_score
+                            best_model_name = m_name
+                    else:
+                        if avg_score < best_cv_score:
+                            best_cv_score = avg_score
+                            best_model_name = m_name
 
-            if best_metrics_dict:
-                ai_metrics = best_metrics_dict
-            elif raw_metrics:
-                ai_metrics = raw_metrics
-                best_model_name = "Random Forest" if problem_type == "classification" else "Ridge"
-            else:
+            # 7. Final Evaluation on AI Preprocessed Data
+            processed_train, processed_test, _ = execute_preprocessing_split(
+                train_df, test_df, validated_plan, validated_plan, target
+            )
+            
+            mod_ai, m_xtest, m_ytest = execute_model_pre_split(
+                processed_train, processed_test, target, best_model_name, problem_type
+            )
+            metrics_res = execute_metrics(mod_ai, m_xtest, m_ytest, problem_type, eval_metrics_list)
+            if metrics_res:
+                ai_metrics = {k: float(v) for k, v in metrics_res.items()}
+
+            # 8. Fair Baseline Evaluation (using the same best_model_name and imputation)
+            num_cols = [c for c in train_df.select_dtypes(include="number").columns if c != target]
+            if num_cols:
+                baseline_train = train_df[num_cols + [target]].copy()
+                baseline_test = test_df[num_cols + [target]].copy()
+                for col in num_cols:
+                    median_val = train_df[col].median()
+                    baseline_train[col] = baseline_train[col].fillna(median_val)
+                    baseline_test[col] = baseline_test[col].fillna(median_val)
+                
+                try:
+                    mod_base, b_xtest, b_ytest = execute_model_pre_split(
+                        baseline_train, baseline_test, target, best_model_name, problem_type
+                    )
+                    res_base = execute_metrics(mod_base, b_xtest, b_ytest, problem_type, eval_metrics_list)
+                    raw_metrics = {k: float(v) for k, v in res_base.items()}
+                except Exception:
+                    pass
+
+            if not ai_metrics and not raw_metrics:
                 raise ValueError("Failed to obtain metrics for baseline or AI models.")
 
             pipeline_completed = True
